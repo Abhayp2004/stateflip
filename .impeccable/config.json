@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "site/src/app/globals.css"
+        ],
+        "createdAt": "2026-12-08T10:33:04.473Z",
+        "reason": "agent: pre-existing .build-bar border-right is the overlay segment of the Dev/Prod bundle bar chart, not a card accent; untouched existing UI"
+      }
+    ]
+  }
+}

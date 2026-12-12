@@ -1,0 +1,15 @@
+dist
+coverage
+node_modules
+package-lock.json
+site
+site-v1-backup
+playground/dist
+*.tgz
+*.log
+codex-run1-last.md
+codex-run2-last.md
+redesign-prompt-v2.md
+redesign-prompt-v2-refine.md
+.changeset/*.md
+CHANGELOG.md

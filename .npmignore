@@ -1,0 +1,21 @@
+# The `files` field in package.json whitelists `dist`; this is a second safety net.
+site/
+site-v1-backup/
+playground/
+src/
+tests/
+scripts/
+.changeset/
+.github/
+*.tgz
+*.log
+codex-*.md
+redesign-prompt-*.md
+CONTRIBUTING.md
+CHANGELOG.md
+tsconfig.json
+tsup.config.ts
+vitest.config.ts
+eslint.config.js
+.prettierrc.json
+.prettierignore

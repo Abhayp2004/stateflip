@@ -1,0 +1,164 @@
+import type { ViewportPreset, ZoomLevel } from '../core/types';
+import type { Modifier } from './types';
+
+export interface LayoutState {
+  viewport: ViewportPreset;
+  zoom: ZoomLevel;
+  highlightOverflow: boolean;
+}
+
+const WIDTHS: Record<Exclude<ViewportPreset, 'full'>, string> = {
+  mobile: '390px',
+  tablet: '768px',
+  desktop: '1280px',
+};
+
+const STYLE_ID = 'stateflip-layout';
+
+function ensureStyle() {
+  let style = document.getElementById(STYLE_ID);
+  if (style) return style;
+  style = document.createElement('style');
+  style.id = STYLE_ID;
+  style.setAttribute('data-stateflip-ignore', '');
+  style.textContent =
+    Object.entries(WIDTHS)
+      .map(
+        ([name, width]) =>
+          `html[data-stateflip-viewport="${name}"] body{max-width:${width};margin-inline:auto;min-height:100vh;box-shadow:0 0 0 1px rgba(0,0,0,.2)}`,
+      )
+      .join('') +
+    // Zoom page content only; the overlay host and outlines keep their real size.
+    'html[data-stateflip-zoom] body>:not(stateflip-root):not([data-stateflip-ignore]){zoom:var(--stateflip-zoom)}';
+  document.head.appendChild(style);
+  return style;
+}
+
+interface Box {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+function overflowBoxes(): Box[] {
+  const boxes: Box[] = [];
+  const nodes = document.body.querySelectorAll('body *');
+  for (const el of nodes) {
+    if (!(el instanceof HTMLElement)) continue;
+    if (el.closest('[data-stateflip-ignore], stateflip-root')) continue;
+    if (el.dataset.stateflipOverflow === '1') continue;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const clippedX =
+      (style.overflowX === 'hidden' ||
+        style.overflowX === 'clip' ||
+        style.textOverflow === 'ellipsis') &&
+      el.scrollWidth > el.clientWidth + 1;
+    const clippedY =
+      (style.overflowY === 'hidden' ||
+        style.overflowY === 'clip' ||
+        style.overflowY === 'auto' ||
+        style.overflowY === 'scroll') &&
+      el.scrollHeight > el.clientHeight + 1;
+    if (!clippedX && !clippedY) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) continue;
+    boxes.push({
+      top: rect.top,
+      left: rect.left,
+      width: rect.width,
+      height: rect.height,
+    });
+    if (boxes.length >= 30) break;
+  }
+  return boxes;
+}
+
+/** Viewport width, CSS zoom, and outlines for clipped overflow. */
+export function createLayoutModifier(): Modifier<LayoutState> {
+  let applied = false;
+  let timer = 0;
+  let interval = 0;
+  let outlines: HTMLElement[] = [];
+
+  const clearOutlines = () => {
+    outlines.forEach((node) => node.remove());
+    outlines = [];
+  };
+
+  const paint = () => {
+    clearOutlines();
+    if (document.documentElement.dataset.stateflipHighlight !== '1') return;
+    for (const box of overflowBoxes()) {
+      const mark = document.createElement('div');
+      mark.setAttribute('data-stateflip-ignore', '');
+      mark.dataset.stateflipOverflow = '1';
+      mark.title = 'Clipped overflow';
+      mark.style.cssText = [
+        'position:fixed',
+        `top:${box.top}px`,
+        `left:${box.left}px`,
+        `width:${box.width}px`,
+        `height:${box.height}px`,
+        'border:2px solid #e11d48',
+        'border-radius:4px',
+        'pointer-events:none',
+        'z-index:2147483644',
+        'box-sizing:border-box',
+      ].join(';');
+      document.body.appendChild(mark);
+      outlines.push(mark);
+    }
+  };
+
+  const schedule = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(paint, 60);
+  };
+
+  return {
+    apply(state) {
+      const html = document.documentElement;
+      if (!applied) {
+        applied = true;
+        ensureStyle();
+        window.addEventListener('scroll', schedule, true);
+        window.addEventListener('resize', schedule);
+      }
+      if (state.viewport === 'full') delete html.dataset.stateflipViewport;
+      else html.dataset.stateflipViewport = state.viewport;
+      if (state.zoom === 1) {
+        delete html.dataset.stateflipZoom;
+        html.style.removeProperty('--stateflip-zoom');
+      } else {
+        html.dataset.stateflipZoom = String(state.zoom);
+        html.style.setProperty('--stateflip-zoom', String(state.zoom));
+      }
+      window.clearInterval(interval);
+      if (!state.highlightOverflow) {
+        delete html.dataset.stateflipHighlight;
+      } else {
+        html.dataset.stateflipHighlight = '1';
+        // Content changes (data loading, stress modes) can create new overflow at any time.
+        interval = window.setInterval(paint, 1000);
+      }
+      schedule();
+    },
+    cleanup() {
+      if (!applied) return;
+      const html = document.documentElement;
+      delete html.dataset.stateflipViewport;
+      delete html.dataset.stateflipHighlight;
+      delete html.dataset.stateflipZoom;
+      html.style.removeProperty('--stateflip-zoom');
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+      clearOutlines();
+      document.getElementById(STYLE_ID)?.remove();
+      applied = false;
+    },
+  };
+}

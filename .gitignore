@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+playground/dist
+.DS_Store
+*.local
+*.tgz
+*.log
+site-v1-backup/
+codex-*.md
+redesign-prompt-*.md
+.impeccable/hook.cache.json
