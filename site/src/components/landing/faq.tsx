@@ -4,7 +4,7 @@ import { ArrowUpRight, Plus } from "lucide-react";
 const QUESTIONS = [
   ["Is this a replacement for Storybook?", "StateFlip is for checking states inside your running app. Storybook is useful for developing and documenting isolated components. You can use both: one for the component library, the other for the full-page context."],
   ["Do I need to rewrite my components?", "Wrap your app in StateFlipProvider, then connect each component with useUIState. You keep your rendering logic and pass in the loading, error, and data values you already have. The overlay overrides those inputs while you develop."],
-  ["Which states can I preview?", "Loading, empty, error, success, and partial data. Choose a single component or apply a page-wide state. Auto returns the component to its natural state."],
+  ["Which states can I preview?", "Loading, empty, error, success, and partial data. Choose a single component or apply a page-wide state. Use Reset in the demo or Natural in the overlay to clear the component override."],
   ["Can I share a state with someone else?", "Yes. Copy a share link from the overlay. It encodes the forced states and page conditions in the URL, so someone with access to the same app can open that view."],
   ["Will the overlay affect my app’s styling?", "The overlay is isolated in Shadow DOM, so its styles stay separate from your app. Your components continue to use their own styles, which is the point: you see each state in its real context."],
 ];

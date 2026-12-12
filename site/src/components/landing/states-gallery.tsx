@@ -18,7 +18,13 @@ export function StatesGallery() {
           className={`state-cell editorial-state state-poster-${state}`}
           key={state}
           aria-pressed={flip.resolve("UserList") === state}
-          onClick={() => { flip.setForced("UserList", state); document.getElementById("hero-title")?.scrollIntoView({ block: "start" }); }}>
+          onClick={() => {
+            flip.setForced("UserList", state);
+            flip.setSelectedId("UserList");
+            const demo = document.getElementById("live-demo");
+            demo?.focus({ preventScroll: true });
+            demo?.scrollIntoView({ block: "center" });
+          }}>
           <span className="poster-meta mono"><span>Study 0{i + 1}<span className="poster-series"> / UI states</span></span><ArrowUpRight size={18} aria-hidden="true" /></span>
           <StateArt state={state} />
           <div className="poster-caption">

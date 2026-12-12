@@ -23,7 +23,7 @@ export default function HomePage() {
       <Workflow />
       <FAQ />
       <Closing />
-      <OverlayPanel />
+      <OverlayPanel launcherAfterId="overview" />
     </main>
   </StateFlipProvider>;
 }

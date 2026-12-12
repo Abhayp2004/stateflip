@@ -47,7 +47,7 @@ export function EmptyState({
   body: string;
 }) {
   return (
-    <div className="flex flex-col items-start gap-2 py-4">
+    <div className="demo-message flex flex-col items-start gap-2 py-4">
 
       <StateGlyph state="empty" className="size-8 text-muted-foreground" />
 
@@ -73,7 +73,7 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-start gap-2 py-4">
+    <div className="demo-message flex flex-col items-start gap-2 py-4">
 
       <StateGlyph state="error" className="size-8 text-destructive" />
 

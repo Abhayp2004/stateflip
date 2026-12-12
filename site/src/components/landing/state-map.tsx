@@ -45,7 +45,9 @@ export function StateMap() {
   function tryState() {
     flip.setForced("UserList", STATES[active]);
     flip.setSelectedId("UserList");
-    document.getElementById("hero-title")?.scrollIntoView({ block: "start" });
+    const demo = document.getElementById("live-demo");
+    demo?.focus({ preventScroll: true });
+    demo?.scrollIntoView({ block: "center" });
   }
 
   return <section ref={root} className="section state-map-section" aria-labelledby="map-title" data-running={running}>

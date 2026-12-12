@@ -1,15 +1,5 @@
 /* Graph-inspired diagrams, atmospheric grids, and interactive product previews.
    All colors inherit StateFlip's existing light/dark brand tokens. */
-.hero { position: relative; isolation: isolate; }
-.hero-atmosphere { position: absolute; inset: -24px 0 0 30%; z-index: -1; overflow: hidden; pointer-events: none; background: radial-gradient(ellipse at 65% 38%, color-mix(in srgb,var(--signal) 12%,transparent),transparent 64%); mask-image: linear-gradient(transparent,#000 18%,#000 75%,transparent); }
-.hero-orbit { position: absolute; border: 1px solid color-mix(in srgb,var(--signal) 14%,transparent); width: 620px; height: 620px; border-radius: 50%; right: -120px; top: -80px; transform: rotateX(58deg) rotate(-25deg); }
-.orbit-two { width: 760px; height: 760px; right: -190px; top: -150px; }
-.orbit-three { width: 900px; height: 900px; right: -260px; top: -220px; }
-.hero-orbit::after { content: ''; position: absolute; width: 6px; height: 6px; background: var(--signal); border-radius: 50%; left: 15%; top: 14%; }
-.hero-stack { margin-top: 20px; font-size: 9px; }
-.hero-stack > span { color: var(--fg-subtle); }
-.hero-stack > div { display: flex; gap: 20px; margin-top: 8px; color: var(--fg); text-transform: none; font-size: 12px; letter-spacing: -.02em; }
-.hero-stack > div > span + span::before { content: '+'; color: var(--fg-subtle); margin-right: 20px; }
 .section-tag { display: inline-flex; padding: 6px 10px; border: 1px dashed var(--line-strong); background: var(--surface); font-size: 10px; }
 .state-map-section { background: linear-gradient(180deg,transparent,color-mix(in srgb,var(--signal) 4%,var(--bg))); }
 .state-map-layout { display: grid; grid-template-columns: 4fr 7fr; gap: 8.333%; align-items: center; }
@@ -119,8 +109,6 @@
   .faq-layout { grid-template-columns: 1fr 1.5fr; gap: 48px; }
 }
 @media (max-width: 767px) {
-  .hero-atmosphere { inset: 0; }
-  .hero-stack { margin-top: 16px; }
   .map-copy { display: block; }
   .map-copy h2,.faq-intro h2 { font-size: clamp(36px,8vw,52px); }
   .map-copy > p { max-width: 44ch; }

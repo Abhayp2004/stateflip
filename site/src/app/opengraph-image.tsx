@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const alt = "StateFlip — No stories. In your real app. One shortcut.";
+export const alt = "StateFlip — Every UI state. One shortcut.";
 // OG renderer cannot inherit CSS variables; these mirror the frame-system tokens.
 const palette = { bg: "#0A0A09", fg: "#EDEAE3", muted: "#9A968D", signal: "#FF4D14", line: "rgba(237,234,227,0.09)" };
 export default function OgImage() {
@@ -14,11 +14,11 @@ export default function OgImage() {
       <span style={{ fontSize: 16, color: palette.muted }}>REACT DEV TOOL / v0.1</span>
     </div>
     <div style={{ display: "flex", flexDirection: "column", fontSize: 112, letterSpacing: -7, lineHeight: .92 }}>
-      <span>No stories.</span>
-      <span>In your real app.</span>
+      <span>Every UI state.</span>
+      <span style={{ color: palette.signal }}>One shortcut.</span>
     </div>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: `1px solid ${palette.line}`, paddingTop: 28 }}>
-      <span style={{ color: palette.signal, fontSize: 40, letterSpacing: -2 }}>One shortcut.</span>
+      <span style={{ color: palette.signal, fontSize: 40, letterSpacing: -2 }}>In your real app.</span>
       <span style={{ fontSize: 20, color: palette.muted }}>Ctrl + Shift + U</span>
     </div>
   </div>, size);

@@ -11,6 +11,9 @@ test("capture pages", async ({ browser }) => {
 
   const shots: { name: string; url: string; width: number; height: number; theme: "dark" | "light" }[] = [
     { name: "landing-desktop-dark", url: "/", width: 1440, height: 900, theme: "dark" },
+    { name: "landing-laptop-dark", url: "/", width: 1280, height: 800, theme: "dark" },
+    { name: "landing-tablet-dark", url: "/", width: 768, height: 1024, theme: "dark" },
+    { name: "landing-small-dark", url: "/", width: 375, height: 900, theme: "dark" },
     { name: "landing-mobile-dark", url: "/", width: 390, height: 844, theme: "dark" },
     { name: "landing-desktop-light", url: "/", width: 1440, height: 900, theme: "light" },
     { name: "docs-desktop-dark", url: "/docs", width: 1440, height: 900, theme: "dark" },
@@ -39,8 +42,7 @@ test("capture pages", async ({ browser }) => {
       localStorage.setItem("theme", theme);
       document.documentElement.classList.toggle("dark", theme === "dark");
     }, shot.theme);
-    // The final word settles at 900ms; capture the completed entrance.
-    await page.waitForTimeout(1000);
+    await page.evaluate(() => document.fonts.ready);
     const dest = path.join(OUT, `${shot.name}.png`);
     await page.screenshot({ path: dest, fullPage: false });
     if (artifacts) await page.screenshot({

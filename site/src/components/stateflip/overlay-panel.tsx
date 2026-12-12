@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Copy, RotateCcw, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -465,13 +465,25 @@ function OverlayPill() {
 
 export function OverlayPanel({
   placement = "floating",
+  launcherAfterId,
   className,
 }: {
   placement?: "floating" | "embedded";
+  launcherAfterId?: string;
   className?: string;
 }) {
   const flip = useStateFlip();
   const reduce = useReducedMotion();
+
+  // The homepage has its own launcher above the fold.
+  const [showLauncher, setShowLauncher] = useState(!launcherAfterId);
+  useEffect(() => {
+    const section = launcherAfterId && document.getElementById(launcherAfterId);
+    if (!section) return;
+    const observer = new IntersectionObserver(([entry]) => setShowLauncher(!entry.isIntersecting));
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [launcherAfterId]);
 
   if (placement === "embedded") {
     return (
@@ -517,7 +529,7 @@ export function OverlayPanel({
   }
 
   const open = flip.overlayOpen && !flip.collapsed;
-  const showPill = !open;
+  const showPill = showLauncher && !open;
 
   return (
     <>

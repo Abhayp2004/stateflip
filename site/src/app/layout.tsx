@@ -24,7 +24,7 @@ const geistMono = localFont({
 
 export const metadata: Metadata = {
   title: {
-    default: "StateFlip — no stories. In your real app.",
+    default: "StateFlip — Every UI state. One shortcut.",
     template: "%s · StateFlip",
   },
   description:
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
   ],
   metadataBase: new URL("https://stateflip.dev"),
   openGraph: {
-    title: "StateFlip — no stories. In your real app.",
+    title: "StateFlip — Every UI state. One shortcut.",
     description:
       "Force UI states in the live React tree. One shortcut. Zero production cost.",
     url: "https://stateflip.dev",

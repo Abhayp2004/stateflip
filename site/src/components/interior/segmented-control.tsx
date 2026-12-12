@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-export type SegmentedOption = { value: string; label: string; disabled?: boolean };
+export type SegmentedOption = { value: string; label: React.ReactNode; disabled?: boolean };
 export type SegmentedControlProps = { options: SegmentedOption[]; label: string; value?: string; defaultValue?: string; onValueChange?: (value: string) => void; className?: string };
 export function SegmentedControl({ options, label, value, defaultValue, onValueChange, className }: SegmentedControlProps) {
   const [internal, setInternal] = useState(defaultValue ?? options[0]?.value);
