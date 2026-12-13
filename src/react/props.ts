@@ -16,4 +16,11 @@ export interface StateFlipProviderProps {
   persist?: boolean;
   /** Open the panel on first render. Default false. */
   defaultOpen?: boolean;
+  /**
+   * Identifies the current screen (usually the pathname). When it changes, accessibility
+   * and coverage reports are cleared, because they describe one screen. Router wrappers set it.
+   */
+  routeKey?: string;
+  /** Set false to run StateFlip without the panel, e.g. when Storybook drives it. Default true. */
+  overlay?: boolean;
 }

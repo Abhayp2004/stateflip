@@ -21,7 +21,9 @@ import {
 } from '../core/types';
 import { findBoxes, type Box } from './highlight';
 import { isEditableTarget, matchesShortcut, parseShortcut } from './shortcut';
+import { ReactionOutlines } from './ReactionOutlines';
 import { StressControls } from './StressControls';
+import { WorkflowControls } from './WorkflowControls';
 import { overlayCss } from './styles';
 
 export const HOST_TAG = 'stateflip-root';
@@ -448,6 +450,11 @@ function Panel({
               </div>
               <StressControls store={store} modifiers={m} uid={uid} />
             </section>
+            <WorkflowControls
+              store={store}
+              uid={uid}
+              onHighlight={(box) => setBoxes(box ? [box] : [])}
+            />
           </div>
 
           <footer className="footer">
@@ -503,6 +510,7 @@ function Panel({
           </button>
         )
       )}
+      <ReactionOutlines />
       {boxes.map((box, i) => (
         <div
           key={i}

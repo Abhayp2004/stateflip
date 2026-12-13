@@ -1,6 +1,6 @@
 {
   "name": "stateflip",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Flip any React component into loading, empty, error, RTL and other edge-case UI states with one keyboard shortcut.",
   "license": "MIT",
   "author": "Abhay Parekh",
@@ -47,6 +47,56 @@
         "default": "./dist/noop.cjs"
       }
     },
+    "./vite": {
+      "import": {
+        "types": "./dist/vite.d.ts",
+        "default": "./dist/vite.js"
+      },
+      "require": {
+        "types": "./dist/vite.d.cts",
+        "default": "./dist/vite.cjs"
+      }
+    },
+    "./next": {
+      "import": {
+        "types": "./dist/next.d.ts",
+        "default": "./dist/next.js"
+      },
+      "require": {
+        "types": "./dist/next.d.cts",
+        "default": "./dist/next.cjs"
+      }
+    },
+    "./next-app": {
+      "import": {
+        "types": "./dist/next-app.d.ts",
+        "default": "./dist/next-app.js"
+      },
+      "require": {
+        "types": "./dist/next-app.d.cts",
+        "default": "./dist/next-app.cjs"
+      }
+    },
+    "./react-router": {
+      "import": {
+        "types": "./dist/react-router.d.ts",
+        "default": "./dist/react-router.js"
+      },
+      "require": {
+        "types": "./dist/react-router.d.cts",
+        "default": "./dist/react-router.cjs"
+      }
+    },
+    "./storybook": {
+      "import": {
+        "types": "./dist/storybook.d.ts",
+        "default": "./dist/storybook.js"
+      },
+      "require": {
+        "types": "./dist/storybook.d.cts",
+        "default": "./dist/storybook.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -69,7 +119,10 @@
   },
   "peerDependencies": {
     "react": ">=18.0.0",
-    "react-dom": ">=18.0.0"
+    "react-dom": ">=18.0.0",
+    "axe-core": ">=4.7.0",
+    "next": ">=14.0.0",
+    "react-router": ">=6.4.0"
   },
   "engines": {
     "node": ">=18"
@@ -83,6 +136,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
@@ -97,5 +151,16 @@
     "typescript-eslint": "^8.75.0",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
+  },
+  "peerDependenciesMeta": {
+    "axe-core": {
+      "optional": true
+    },
+    "next": {
+      "optional": true
+    },
+    "react-router": {
+      "optional": true
+    }
   }
 }

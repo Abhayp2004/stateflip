@@ -1,0 +1,57 @@
+import type { ForcedState, PersistedState } from '../core/types';
+
+export type A11yKind = 'contrast' | 'label' | 'focus-order' | 'keyboard-trap' | 'other';
+export type A11yImpact = 'minor' | 'moderate' | 'serious' | 'critical';
+
+export interface A11yIssue {
+  /** axe rule id, or a StateFlip check id such as `stateflip-focus-order`. */
+  rule: string;
+  kind: A11yKind;
+  impact: A11yImpact;
+  message: string;
+  /** CSS-ish path to the element, safe to pass to `document.querySelector` for axe results. */
+  selector: string;
+}
+
+export interface A11yReport {
+  ranAt: number;
+  /** What was forced while the check ran, e.g. "UserList: empty". */
+  context: string;
+  issues: A11yIssue[];
+  /** Set when the check could not run (for example `axe-core` is not installed). */
+  error?: string;
+}
+
+/** `reacts`: the component's DOM changed when the state was forced. `ignores`: it did not. */
+export type Reaction = 'reacts' | 'ignores' | 'unknown';
+export type ReactionMap = Record<string, Partial<Record<ForcedState, Reaction>>>;
+
+export interface CoverageRow {
+  id: string;
+  label: string;
+  /** States the component offers in the overlay. */
+  offered: ForcedState[];
+  reactions: Partial<Record<ForcedState, Reaction>>;
+}
+
+export interface CoverageGap {
+  id: string;
+  label: string;
+  /** Required states (empty, error) the component ignores. */
+  missing: ForcedState[];
+}
+
+export interface CoverageReport {
+  ranAt: number;
+  rows: CoverageRow[];
+  gaps: CoverageGap[];
+  /** Labels of components with no `data-stateflip-id` element on screen in any state. */
+  unmeasured: string[];
+}
+
+export interface Scenario {
+  id: string;
+  name: string;
+  createdAt: number;
+  state: PersistedState;
+}

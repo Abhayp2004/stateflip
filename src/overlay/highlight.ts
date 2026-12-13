@@ -25,6 +25,17 @@ function boxOf(el: Element): Box | null {
   return { top, left, width: right - left, height: bottom - top };
 }
 
+/** Box of the first element matching a CSS selector, for pointing at an accessibility issue. */
+export function findSelectorBox(selector: string): Box | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const node = document.querySelector(selector);
+    return node ? boxOf(node) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Boxes of every element marked with `data-stateflip-id="<id>"` (StateBoundary adds it for you). */
 export function findBoxes(id: string): Box[] {
   if (typeof document === 'undefined') return [];

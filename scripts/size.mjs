@@ -1,10 +1,10 @@
 // Prints minified + gzipped sizes of the built entries and fails if a budget is exceeded.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 
 const budgets = [
-  { file: 'dist/index.js', label: 'stateflip (dev, full overlay)', limit: 20 * 1024 },
+  { file: 'dist/index.js', label: 'stateflip (dev, full overlay)', limit: 32 * 1024 },
   { file: 'dist/noop.js', label: 'stateflip/noop', limit: 512 },
 ];
 
@@ -15,11 +15,11 @@ for (const { file, label, limit } of budgets) {
     process.exit(1);
   }
   const result = await build({
-    stdin: {
-      contents: readFileSync(file, 'utf8'),
-      loader: 'js',
-      resolveDir: process.cwd(),
-    },
+    entryPoints: [file],
+    bundle: true,
+    format: 'esm',
+    external: ['react', 'react-dom', 'react/jsx-runtime', 'axe-core'],
+    define: { 'process.env.NODE_ENV': '"development"' },
     minify: true,
     write: false,
     logLevel: 'silent',

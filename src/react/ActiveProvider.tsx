@@ -3,6 +3,7 @@ import { loadInitialState, saveToStorage, syncUrlParam } from '../core/persisten
 import { createStore } from '../core/store';
 import { startModifiers } from '../modifiers/controller';
 import { Overlay } from '../overlay/Overlay';
+import { resetReports } from '../workflow/reports';
 import { StoreContext, useIsomorphicLayoutEffect } from './context';
 import type { StateFlipProviderProps } from './props';
 
@@ -14,8 +15,14 @@ export function ActiveProvider({
   persist = true,
   defaultOpen = false,
   network,
+  routeKey,
+  overlay = true,
 }: StateFlipProviderProps) {
   const [store] = useState(createStore);
+
+  useEffect(() => {
+    resetReports();
+  }, [routeKey]);
 
   // Layout effect so persisted states apply before the first paint.
   useIsomorphicLayoutEffect(() => {
@@ -50,7 +57,7 @@ export function ActiveProvider({
   return (
     <StoreContext.Provider value={store}>
       <Fragment key={locale}>{children}</Fragment>
-      <Overlay store={store} shortcut={shortcut} defaultOpen={defaultOpen} />
+      {overlay && <Overlay store={store} shortcut={shortcut} defaultOpen={defaultOpen} />}
     </StoreContext.Provider>
   );
 }

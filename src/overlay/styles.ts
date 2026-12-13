@@ -227,6 +227,49 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   border: 2px solid var(--sf-accent); border-radius: 4px;
   background: color-mix(in srgb, var(--sf-accent) 12%, transparent);
 }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
+.btn-sm { height: 26px; padding: 0 9px; font-size: 11px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.rule input[type="text"] { flex: 1; min-width: 0; }
+.issues { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.issues li {
+  padding: 6px 8px; border: 1px solid var(--sf-border); border-radius: 8px;
+  font-size: 12px; display: flex; flex-direction: column; gap: 3px;
+}
+.issues li:focus-visible { outline: 2px solid var(--sf-accent); outline-offset: 1px; }
+.issues code, .hint code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+  color: var(--sf-muted); overflow-wrap: anywhere;
+}
+.chip {
+  align-self: flex-start; padding: 1px 6px; border-radius: 8px; font-size: 11px; font-weight: 650;
+  border: 1px solid var(--sf-border); background: var(--sf-surface);
+}
+.chip[data-impact="critical"], .chip[data-impact="serious"] {
+  background: var(--sf-warn); color: var(--sf-warn-fg); border-color: transparent;
+}
+.coverage { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+.coverage th, .coverage td { padding: 4px 6px; border-bottom: 1px solid var(--sf-border); text-align: center; }
+.coverage th:first-child { text-align: left; font-weight: 600; }
+.coverage td[data-reaction="ignores"] { color: var(--sf-warn); font-weight: 700; }
+.coverage td[data-reaction="reacts"] { color: var(--sf-accent); font-weight: 700; }
+.react-box {
+  position: fixed; z-index: 2147483644; pointer-events: none; border-radius: 4px;
+  border: 2px solid var(--sf-accent);
+}
+.react-box[data-kind="ignores"] { border: 2px dashed var(--sf-warn); }
+.react-tag {
+  position: absolute; top: -1px; left: -1px; max-width: 100%; padding: 1px 5px;
+  font-size: 10px; font-weight: 650; border-radius: 0 0 4px 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+  background: var(--sf-accent); color: var(--sf-accent-fg);
+}
+.react-box[data-kind="ignores"] .react-tag { background: var(--sf-warn); color: var(--sf-warn-fg); }
+.snippet {
+  flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+  border: 1px solid var(--sf-border); border-radius: 8px; background: var(--sf-surface);
+  color: var(--sf-fg); padding: 6px;
+}
 @media (prefers-reduced-motion: reduce) {
   .switch, .switch::after { transition: none; }
 }

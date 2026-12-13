@@ -147,6 +147,60 @@ These controls are in the same overlay and are included in share links.
 | **German-length text** | Expands visible text about 30% (`Save` becomes `Saveen`). While it is on, it replaces Long text.                                                                                                                        |
 | **Slow device**        | CPU 4× / 6× burns time on the main thread each frame (a hint, not DevTools throttling). Skeleton timing records how long `aria-busy` or `.skeleton` nodes stay up and flags flashes under 100 ms or stalls over 3 s.    |
 
+## Workflow and accessibility (v0.3)
+
+All of this lives in the same overlay panel.
+
+| Feature                 | What it does                                                                                                                                                                                                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Accessibility check** | Runs [axe-core](https://github.com/dequelabs/axe-core) (rule-based, no AI) with your current states forced: contrast, missing labels and names, plus focus-order and keyboard-trap checks. Hover an issue to outline the element. Install `axe-core` as a dev dependency; it loads only when you click the button. |
+| **Reaction outlines**   | Pick a state and StateFlip forces it on each component in turn. Green outline: the markup changed. Red dashed: the component ignores it.                                                                                                                                                                           |
+| **Coverage report**     | A table of which components handle `empty` and `error`, with gaps listed and a copy-as-Markdown button. Components need a `data-stateflip-id` element; `StateBoundary` adds one.                                                                                                                                   |
+| **Scenarios**           | Save "RTL + empty + slow network" under a name and replay it with one click. Stored in `localStorage`.                                                                                                                                                                                                             |
+| **Test export**         | Copy a scenario as a Playwright test, a Cypress test, or a Storybook story.                                                                                                                                                                                                                                        |
+
+The keyboard checks move focus briefly while they run, and reaction probing flips states for about a second, so run them on a dev page, not mid-edit.
+
+### Plugins
+
+```ts
+// vite.config.ts: strips StateFlip from production builds
+import { stateflip } from 'stateflip/vite';
+export default { plugins: [stateflip()] };
+
+// next.config.mjs: aliases to stateflip/noop in next build
+import { withStateFlip } from 'stateflip/next';
+export default withStateFlip({ reactStrictMode: true });
+```
+
+```tsx
+// Next.js App Router: reports clear when the pathname changes
+import { StateFlipProvider } from 'stateflip/next-app';
+
+// React Router (inside your router)
+import { StateFlipProvider } from 'stateflip/react-router';
+```
+
+```tsx
+// .storybook/preview.tsx
+import { withStateFlip } from 'stateflip/storybook';
+export const decorators = [withStateFlip];
+
+// Button.stories.tsx
+import { stateStories, scenarioStory } from 'stateflip/storybook';
+export const { Loading, Empty, Error } = stateStories('user-list', [
+  'loading',
+  'empty',
+  'error',
+]);
+export const Arabic = scenarioStory('RTL + empty', {
+  overrides: { 'user-list': 'empty' },
+  modifiers: { rtl: true },
+});
+```
+
+New provider props: `routeKey` (clear reports when it changes) and `overlay={false}` (run without the panel).
+
 ## Sharing a broken state
 
 **Copy share link** puts the current overrides and modifiers into a compact `?uistate=` URL param. Anyone opening that link (with StateFlip enabled) sees exactly the same state. The URL param wins over `localStorage`. The panel's badge stays visible while anything is forced, so nobody forgets.
@@ -194,6 +248,8 @@ They work well together: Storybook for building components in isolation, MSW for
 
 ## Limitations
 
+- Accessibility checks need `axe-core` installed, and cover the rendered page only. Passing axe does not mean the page is accessible.
+- Reaction probing compares rendered markup, so a component that changes only through CSS or canvas looks like it ignores a state.
 - URL rules and the global network mode patch `fetch` and `XMLHttpRequest` only after the modifier turns on. Requests already in flight are unchanged.
 - Locale switching affects `Intl` calls that omit a locale. A hardcoded `'en-US'` stays English.
 - CPU throttle stalls the page's main thread. It does not change Chromium's CPU throttling multiplier.
@@ -202,7 +258,8 @@ They work well together: Storybook for building components in isolation, MSW for
 ## Roadmap
 
 - **v0.2 (shipped):** URL-pattern network mocks for fetch and XHR, data and layout stress, theme and locale toggles, German-length text, CPU hint, skeleton timings.
-- **v0.3:** axe-core accessibility checks per state, a coverage report of which states you've checked, saved scenarios, framework plugins (Next.js, Remix, Vite). Missing-image stress is still planned.
+- **v0.3 (shipped):** axe-core accessibility checks, reaction outlines, coverage report, saved scenarios, Playwright/Cypress/Storybook export, Vite, Next.js, React Router and Storybook plugins.
+- **Planned:** missing-image stress, Remix plugin.
 
 ## Playground
 

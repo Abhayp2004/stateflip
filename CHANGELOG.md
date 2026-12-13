@@ -1,5 +1,16 @@
 # stateflip
 
+## 0.3.0
+
+### Minor Changes
+
+- Accessibility check with `axe-core` (optional peer dependency) plus focus-order and keyboard-trap heuristics, run with your forced states applied.
+- Reaction outlines and a coverage report showing which components react to, or ignore, each state; copy as Markdown.
+- Scenarios: save a combination of states and modifiers, replay in one click, and export as a Playwright test, Cypress test, or Storybook story.
+- New entries: `stateflip/vite`, `stateflip/next`, `stateflip/next-app`, `stateflip/react-router`, `stateflip/storybook`.
+- New provider props `routeKey` and `overlay`.
+- Build now uses shared chunks so every entry shares one store context. Size budget for the dev entry is 32 kB gzip.
+
 ## 0.2.0
 
 ### Minor Changes
