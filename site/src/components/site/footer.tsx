@@ -7,7 +7,6 @@ export function Footer() {
       <p className="mono">A React dev tool by Abhay Parekh.</p>
       <div className="footer-links">
         <Link href="/docs">Docs</Link>
-        <a href="https://github.com/Abhayp2004/stateflip" target="_blank" rel="noreferrer">GitHub ↗</a>
         <span className="mono" translate="no">v0.1 / MIT</span>
       </div>
     </div>
