@@ -151,7 +151,7 @@ function OverlayBody() {
           onClick={() => flip.setSelectedId("*")}
 
           className={cn(
-            "flex h-9 w-full items-center justify-between px-2 text-left text-[12px] transition-colors duration-150",
+            "flex h-9 w-full items-center justify-between px-2 text-left text-[12px]",
             flip.selectedId === "*"
               ? "bg-muted text-foreground"
               : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
@@ -198,7 +198,7 @@ function OverlayBody() {
                     onClick={() => flip.setSelectedId(c.id)}
 
                     className={cn(
-                      "flex h-9 w-full items-center justify-between px-2 text-left transition-colors duration-150",
+                      "flex h-9 w-full items-center justify-between px-2 text-left",
                       on
                         ? "bg-muted text-foreground"
                         : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
@@ -373,7 +373,7 @@ function OverlayBody() {
 
           onClick={onCopy}
 
-          className="inline-flex h-8 items-center gap-1.5 px-2 font-mono text-[11px] text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
+          className="inline-flex h-8 items-center gap-1.5 px-2 font-mono text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
         >
 
           {copied ? (
@@ -423,7 +423,7 @@ function OverlayPill() {
         flip.setOverlayOpen(true);
       }}
 
-      className="overlay-pill flex h-11 items-center gap-2 border border-border bg-popover px-3 transition-opacity duration-150 hover:bg-muted"
+      className="overlay-pill flex h-11 items-center gap-2 border border-border bg-popover px-3 hover:bg-muted"
 
       aria-label={`Open StateFlip overlay: ${selected}${forcedCount ? `, ${forcedCount} forced` : ""}`}
     >
@@ -578,7 +578,7 @@ export function OverlayPanel({
 
               exit={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
 
-              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: reduce ? 0 : 0.16, ease: [0.23, 1, 0.32, 1] }}
             >
 
               <OverlayPill />
@@ -602,7 +602,7 @@ export function OverlayLauncher() {
 
       onClick={flip.toggleOverlay}
 
-      className="inline-flex h-9 items-center gap-2 border border-border bg-elevated px-3 font-mono text-[12px] transition-colors duration-150 hover:bg-muted"
+      className="inline-flex h-9 items-center gap-2 border border-border bg-elevated px-3 font-mono text-[12px] hover:bg-muted"
     >
       Open Overlay
     </button>

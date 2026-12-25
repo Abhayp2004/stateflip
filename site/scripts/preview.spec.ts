@@ -94,9 +94,10 @@ test("hero effects respond to input and respect reduced motion", async ({ page }
   const edge = demo.locator(".frame-light");
   await demo.hover({ position: { x: 10, y: 60 } });
   await expect(edge).toHaveCSS("opacity", "1");
-  const start = await edge.evaluate(el => getComputedStyle(el).backgroundImage);
+  const lightPosition = () => edge.locator("span").evaluate(el => getComputedStyle(el).transform);
+  const start = await lightPosition();
   await demo.hover({ position: { x: 10, y: 200 } });
-  await expect.poll(() => edge.evaluate(el => getComputedStyle(el).backgroundImage)).not.toBe(start);
+  await expect.poll(lightPosition).not.toBe(start);
 
   const switcher = demo.getByRole("radiogroup");
   const aligned = () => switcher.evaluate(el => {

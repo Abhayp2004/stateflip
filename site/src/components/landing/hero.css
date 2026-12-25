@@ -45,7 +45,7 @@
 }
 .hero-eyebrow::before { content: ""; width: 28px; height: 2px; background: var(--signal); }
 .hero h1 {
-  margin: 24px 0 26px -.045em;
+  margin: 24px 0 24px -.045em;
   font-size: min(6.65vw, 94px);
   white-space: nowrap;
   line-height: 1.02;
@@ -66,15 +66,13 @@
   letter-spacing: -.016em;
   max-width: 46ch;
 }
-.hero-actions { display: flex; gap: 12px; margin-top: 34px; }
+.hero-actions { display: flex; gap: 12px; margin-top: 32px; }
 .hero-actions .button-primary {
   font-size: 15px;
-  border-radius: 7px;
   font-weight: 600;
   gap: 16px;
   white-space: nowrap;
   justify-content: center;
-  transition: background-color 150ms ease-out;
 }
 .hero-actions .button-primary svg { transition: transform 150ms var(--ease-out); }
 .hero-actions .install-command { gap: 10px; }
@@ -83,13 +81,27 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  gap: 14px;
-  margin-top: 18px;
+  position: relative;
+  gap: 12px;
+  margin-top: 16px;
   color: var(--fg-muted);
   font-size: 13px;
 }
+.shortcut-trigger .ann {
+  --ann-color: var(--signal-ink);
+  --ann-font: var(--font-geist-sans), sans-serif;
+  --ann-text-x: 40px;
+  --ann-text-y: -4px;
+  position: absolute;
+  left: 100%;
+  top: 55%;
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .shortcut-trigger .ann { display: none; }
+}
 .shortcut-trigger .shortcut { gap: 5px; }
-.shortcut-trigger kbd { border-radius: 4px; line-height: 1.2; padding: 4px 6px; }
+.shortcut-trigger kbd { line-height: 1.2; padding: 4px 6px; }
 .hero-viewport {
   position: relative;
   min-width: 0;
@@ -138,7 +150,7 @@
   font-size: 11px;
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 .hero-users .demo-shell li { gap: 13px; padding-block: 10px; }
 .hero-users .demo-shell .demo-name { font-size: .9em; }
@@ -160,8 +172,7 @@
 .preview-options { font-size: 13px; font-weight: 500; padding-inline: 6px; }
 .preview-options button { color: var(--fg-muted); font-size: 12px; min-height: 44px; padding-inline: 5px; }
 .preview-options button:disabled { cursor: default; }
-/* Aceternity Animated Tabs, keeping the demo's native radio keyboard model.
-   Only the highlight moves, so switching never unmounts the live component. */
+/* The sliding outline follows the selected radio without moving focus. */
 .preview-controls .segments {
   --segment-gap: 6px;
   position: relative;
@@ -178,7 +189,7 @@
   width: calc((100% + var(--segment-gap)) / var(--segments) - var(--segment-gap));
   transform: translateX(calc(var(--selected) * (100% + var(--segment-gap))));
   border: 1px solid var(--signal-ink);
-  border-radius: 7px;
+  border-radius: var(--radius);
   box-shadow: inset 0 0 10px color-mix(in srgb, var(--signal) 10%, transparent);
 }
 .preview-controls .segments button {
@@ -188,11 +199,10 @@
   gap: 6px;
   background: var(--surface);
   border: 1px solid var(--line-strong);
-  border-radius: 7px;
+  border-radius: var(--radius);
   color: color-mix(in srgb, var(--fg-muted) 42%, var(--fg));
   font: 500 12px var(--font-geist-sans), sans-serif;
   letter-spacing: -.01em;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 120ms ease-out;
 }
 .preview-controls .segments button[aria-checked="true"] {
   border-color: transparent;
@@ -226,7 +236,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .preview-controls .segments::after { transition: transform 240ms var(--ease-out); }
-  .shortcut-trigger kbd { transition: transform 120ms ease-out, box-shadow 120ms ease-out; }
+  .shortcut-trigger kbd { transition: transform 150ms var(--ease-out); }
   .shortcut-trigger kbd[data-pressed="true"], .shortcut-trigger:active kbd {
     transform: translateY(2px);
     box-shadow: none;
@@ -240,12 +250,12 @@
     background: linear-gradient(110deg, transparent 30%, #ffffff5c, transparent 70%);
     transform: translateX(-100%);
   }
-  .metallic-action:is(:focus-visible,:active)::before { animation: reflect 440ms ease-out; }
+  .metallic-action:is(:focus-visible,:active)::before { animation: reflect 240ms var(--ease-out); }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .metallic-action:hover::before { animation: reflect 440ms ease-out; }
+  .metallic-action:hover::before { animation: reflect 240ms var(--ease-out); }
   .metallic-action:hover svg { transform: translate(2px,-2px); }
-  .shortcut-trigger:hover kbd[data-pressed="false"] { animation: key-press 300ms ease-out; }
+  .shortcut-trigger:hover kbd[data-pressed="false"] { animation: key-press 200ms var(--ease-out); }
   .shortcut-trigger:hover kbd:nth-of-type(2) { animation-delay: 65ms; }
   .shortcut-trigger:hover kbd:nth-of-type(3) { animation-delay: 130ms; }
   .frame-light {
@@ -253,12 +263,20 @@
     position: absolute;
     inset: -1px;
     padding: 2px;
+    overflow: hidden;
     pointer-events: none;
     border-radius: inherit;
     mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     mask-composite: exclude;
     opacity: 0;
-    transition: opacity 180ms ease-out;
+    transition: opacity 180ms var(--ease-out);
+  }
+  .frame-light > span {
+    position: absolute;
+    inset: -210px auto auto -210px;
+    width: 420px;
+    height: 420px;
+    background: radial-gradient(circle closest-side, var(--signal-ink), transparent);
   }
   .hero-viewport:hover .frame-light { opacity: 1; }
 }
