@@ -90,7 +90,7 @@ export function ErrorState({
 
           onClick={onRetry}
 
-          className="mt-1 inline-flex h-11 items-center gap-1.5 rounded-md border border-border px-2.5 text-[12px] transition-transform duration-150 hover:bg-muted active:scale-[0.96]"
+          className="mt-1 inline-flex h-11 items-center gap-1.5 rounded-md border border-border px-2.5 text-[12px] hover:bg-muted"
         >
           <RefreshCw className="size-3" strokeWidth={1.75} />
           Retry

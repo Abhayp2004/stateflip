@@ -1,3 +1,4 @@
+import "@/styles/neat-annotations.css";
 import { StateFlipProvider } from "@/lib/stateflip/store";
 import { Hero } from "@/components/landing/hero";
 import { Stats } from "@/components/landing/stats";

@@ -8,7 +8,7 @@ import type { ComponentPropsWithoutRef, PointerEvent } from "react";
 export function GlowFrame({ children, ...props }: ComponentPropsWithoutRef<"div">) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
-  const background = useMotionTemplate`radial-gradient(210px circle at ${x}px ${y}px, var(--signal-ink), transparent)`;
+  const transform = useMotionTemplate`translate(${x}px, ${y}px)`;
 
   function track(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType === "touch" || !window.matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches) return;
@@ -19,7 +19,9 @@ export function GlowFrame({ children, ...props }: ComponentPropsWithoutRef<"div"
 
   return (
     <div {...props} onPointerMove={track}>
-      <motion.span aria-hidden="true" className="frame-light" style={{ background }} />
+      <span aria-hidden="true" className="frame-light">
+        <motion.span style={{ transform }} />
+      </span>
       {children}
     </div>
   );

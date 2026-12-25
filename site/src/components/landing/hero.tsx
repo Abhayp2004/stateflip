@@ -86,6 +86,7 @@ export function Hero() {
             onClick={() => { flip.setCollapsed(false); flip.setOverlayOpen(true); }}
             aria-label="Open StateFlip overlay" aria-keyshortcuts="Control+Shift+U Meta+Shift+U">
             <Shortcut interactive /> <span>Open overlay</span>
+            <span className="ann ann-no-mark ann-nw" data-note="Try it here" aria-hidden="true" />
           </button>
         </div>
         <LivePreview />
