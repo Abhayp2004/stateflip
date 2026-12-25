@@ -1,4 +1,4 @@
-import { act, render, renderHook } from '@testing-library/react';
+import { act, render, renderHook, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useContext, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -145,6 +145,63 @@ describe('data stress', () => {
     );
   });
 
+  it('stresses product copy without breaking keys or image paths', () => {
+    const products = Array.from({ length: 7 }, (_, id) => ({
+      id,
+      slug: `product-${id}`,
+      image: `product-${id}-photo`,
+      name: `Product ${id}`,
+    }));
+    let store: StateFlipStore | null = null;
+    function Grid() {
+      store = useContext(StoreContext);
+      const { data } = useUIState('Products', { data: products });
+      return (
+        <ul>
+          {data.map((product) => (
+            <li key={product.slug}>
+              <a href={`/products/${product.slug}`}>{product.name}</a>
+              <img
+                alt=""
+                src={
+                  product.image.startsWith('/')
+                    ? product.image
+                    : `/images/${product.image}.webp`
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    const { container } = render(
+      <StateFlipProvider persist={false} overlay={false}>
+        <Grid />
+      </StateFlipProvider>,
+    );
+    const grid = within(container);
+    const cards = grid.getAllByRole('listitem');
+    const images = [...container.querySelectorAll('img')].map((img) => img.src);
+
+    act(() => store!.setModifier('dataStress', 'longWords'));
+    expect(grid.getAllByRole('listitem')).toEqual(cards);
+    expect(grid.getAllByRole('link')[0]?.textContent).toContain(
+      'Supercalifragilisticexpialidocious',
+    );
+    expect([...container.querySelectorAll('img')].map((img) => img.src)).toEqual(images);
+
+    act(() => store!.setModifier('dataStress', 'nulls'));
+    expect(grid.getAllByRole('listitem')).toEqual(cards);
+    expect(grid.getAllByRole('link')[0]?.textContent).toBe('');
+    expect([...container.querySelectorAll('img')].map((img) => img.src)).toEqual(images);
+
+    act(() => store!.setModifier('dataStress', 'off'));
+    expect(grid.getAllByRole('listitem')).toEqual(cards);
+    expect(grid.getByRole('link', { name: 'Product 0' }).getAttribute('href')).toBe(
+      '/products/product-0',
+    );
+  });
+
   it('useUIState applies stress unless a component state is forced', () => {
     let store: StateFlipStore | null = null;
     const real = { loading: false, error: null, data: users };
@@ -232,23 +289,36 @@ describe('layout, preferences, locale text, skeletons', () => {
     act(() => store!.setModifier('locale', 'off'));
   });
 
-  it('patches matchMedia and clears it', () => {
+  it('preserves the host matchMedia through inactive cleanup and preference toggles', () => {
+    const matchMedia = vi.fn((media: string) => ({ matches: false, media }));
+    vi.stubGlobal('matchMedia', matchMedia);
     const prefs = createPreferencesModifier();
-    prefs.apply({
-      darkMode: true,
-      highContrast: true,
-      reducedMotion: true,
-      forcedColors: true,
-    });
-    expect(window.matchMedia('(prefers-color-scheme: dark)').matches).toBe(true);
-    expect(window.matchMedia('(prefers-contrast: more)').matches).toBe(true);
-    expect(window.matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true);
-    expect(window.matchMedia('(forced-colors: active)').matches).toBe(true);
-    expect(document.documentElement.dataset.stateflipScheme).toBe('dark');
-    prefs.cleanup();
-    expect(document.documentElement.dataset.stateflipScheme).toBeUndefined();
-    if (typeof window.matchMedia === 'function') {
-      expect(window.matchMedia('(prefers-color-scheme: dark)').matches).toBe(false);
+    try {
+      prefs.cleanup();
+      expect(window.matchMedia).toBe(matchMedia);
+      prefs.apply({
+        darkMode: true,
+        highContrast: true,
+        reducedMotion: true,
+        forcedColors: true,
+      });
+      const query = window.matchMedia('(prefers-color-scheme: dark)');
+      const onChange = vi.fn();
+      query.addEventListener('change', onChange);
+      expect(query.matches).toBe(true);
+      expect(window.matchMedia('(prefers-contrast: more)').matches).toBe(true);
+      expect(window.matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true);
+      expect(window.matchMedia('(forced-colors: active)').matches).toBe(true);
+      expect(document.documentElement.dataset.stateflipScheme).toBe('dark');
+      prefs.cleanup();
+      prefs.cleanup();
+      expect(document.documentElement.dataset.stateflipScheme).toBeUndefined();
+      expect(window.matchMedia).toBe(matchMedia);
+      expect(query.matches).toBe(false);
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ matches: false }));
+    } finally {
+      prefs.cleanup();
+      vi.unstubAllGlobals();
     }
   });
 

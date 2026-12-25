@@ -162,7 +162,9 @@ function Panel({
         toggle(false);
         return;
       }
-      if (isEditableTarget(target)) return;
+      const canCloseFromInput =
+        fromOverlay && openRef.current && (parsed.ctrl || parsed.alt || parsed.meta);
+      if (!canCloseFromInput && isEditableTarget(target)) return;
       if (matchesShortcut(event, parsed)) {
         event.preventDefault();
         toggle();
