@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
@@ -304,22 +305,16 @@ function Panel({
               onKeyDown={onHandleKey}
               onDoubleClick={() => setPos(null)}
             >
-              <svg
-                width="10"
-                height="16"
-                viewBox="0 0 10 16"
-                aria-hidden="true"
-                fill="currentColor"
-              >
-                <circle cx="2" cy="2" r="1.5" />
-                <circle cx="8" cy="2" r="1.5" />
-                <circle cx="2" cy="8" r="1.5" />
-                <circle cx="8" cy="8" r="1.5" />
-                <circle cx="2" cy="14" r="1.5" />
-                <circle cx="8" cy="14" r="1.5" />
-              </svg>
+              <GripIcon />
             </button>
-            <span className="title">StateFlip</span>
+            <span className="brand">
+              <span className="mark" aria-hidden="true">
+                <MarkIcon />
+              </span>
+              <span className="title" translate="no">
+                StateFlip
+              </span>
+            </span>
             <span
               className="count"
               data-active={active > 0}
@@ -334,25 +329,28 @@ function Panel({
               title="Close (Esc)"
               onClick={() => toggle(false)}
             >
-              <span aria-hidden="true">×</span>
+              <CloseIcon />
             </button>
           </header>
 
           <div className="body">
-            <label className="sr-only" htmlFor={`${uid}-search`}>
-              Search components
-            </label>
-            <input
-              ref={searchRef}
-              id={`${uid}-search`}
-              className="search"
-              type="search"
-              placeholder="Search components…"
-              autoComplete="off"
-              spellCheck={false}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+            <div className="search-wrap">
+              <label className="sr-only" htmlFor={`${uid}-search`}>
+                Search components
+              </label>
+              <SearchIcon />
+              <input
+                ref={searchRef}
+                id={`${uid}-search`}
+                className="search"
+                type="search"
+                placeholder="Find a component…"
+                autoComplete="off"
+                spellCheck={false}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
 
             <section className="section" aria-labelledby={`${uid}-components`}>
               <h2 className="section-title" id={`${uid}-components`}>
@@ -423,7 +421,7 @@ function Panel({
                   onChange={(e) => store.setModifier('longText', e.target.checked)}
                 />
               </label>
-              <div className="row">
+              <div className="row row-stack">
                 <span className="row-label" id={`${uid}-font`}>
                   Font scale
                 </span>
@@ -435,7 +433,7 @@ function Panel({
                   onChange={(v) => store.setModifier('fontScale', v)}
                 />
               </div>
-              <div className="row">
+              <div className="row row-stack">
                 <span className="row-label" id={`${uid}-network`}>
                   Network
                   <small>fetch and XHR. URL rules below win.</small>
@@ -467,11 +465,13 @@ function Panel({
               Reset all
             </button>
             <button type="button" className="btn btn-primary" onClick={copyShareLink}>
+              <CopyIcon />
               Copy share link
             </button>
             <span className="status" role="status" aria-live="polite">
               {status}
             </span>
+            <ShortcutHint shortcut={shortcut} />
           </footer>
           {fallbackUrl && (
             <div className="share-fallback">
@@ -492,7 +492,7 @@ function Panel({
                 aria-label="Dismiss share link"
                 onClick={() => setFallbackUrl(null)}
               >
-                <span aria-hidden="true">×</span>
+                <CloseIcon />
               </button>
             </div>
           )}
@@ -506,7 +506,12 @@ function Panel({
             title={`StateFlip (${shortcut})`}
             onClick={() => toggle(true)}
           >
-            StateFlip <span className="badge-dot">{active}</span>
+            <span className="mark" aria-hidden="true">
+              <MarkIcon />
+            </span>
+            <span translate="no">StateFlip</span>
+            <span className="badge-sep" aria-hidden="true" />
+            <span className="badge-dot">{active}</span>
           </button>
         )
       )}
@@ -599,6 +604,7 @@ function Segmented<T extends string | number>({
       role="radiogroup"
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel ? undefined : labelledBy}
+      style={{ '--segments': options.length } as CSSProperties}
     >
       {options.map((option) => (
         <label key={String(option.value)} className="seg-opt">
@@ -613,5 +619,114 @@ function Segmented<T extends string | number>({
         </label>
       ))}
     </div>
+  );
+}
+
+function ShortcutHint({ shortcut }: { shortcut: string }) {
+  const parsed = parseShortcut(shortcut);
+  const parts: string[] = [];
+  if (parsed.ctrl) parts.push('Ctrl');
+  if (parsed.meta) parts.push('⌘');
+  if (parsed.alt) parts.push('Alt');
+  if (parsed.shift) parts.push('Shift');
+  if (parsed.key) {
+    parts.push(parsed.key.length === 1 ? parsed.key.toUpperCase() : parsed.key);
+  }
+  if (parts.length === 0) return null;
+  return (
+    <span className="shortcut" aria-hidden="true">
+      {parts.map((part) => (
+        <kbd key={part} className="kbd">
+          {part}
+        </kbd>
+      ))}
+    </span>
+  );
+}
+
+function MarkIcon() {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+      <path d="M2 4h28l-7 10H2zM30 28H2l7-10h21z" />
+    </svg>
+  );
+}
+
+function GripIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="5" cy="9" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="9" r="1" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="9" r="1" fill="currentColor" stroke="none" />
+      <circle cx="5" cy="15" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="15" r="1" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="15" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg
+      className="search-icon"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect width="14" height="14" x="8" y="8" rx="2" />
+      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+    </svg>
   );
 }
