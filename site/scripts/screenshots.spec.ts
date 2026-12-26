@@ -42,6 +42,7 @@ test("capture pages", async ({ browser }) => {
       localStorage.setItem("theme", theme);
       document.documentElement.classList.toggle("dark", theme === "dark");
     }, shot.theme);
+    await page.addStyleTag({ content: "nextjs-portal { display: none }" });
     await page.evaluate(() => document.fonts.ready);
     const dest = path.join(OUT, `${shot.name}.png`);
     await page.screenshot({ path: dest, fullPage: false });

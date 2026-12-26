@@ -71,6 +71,20 @@ describe('overlay', () => {
     expect(shadow().queryByRole('dialog')).toBeNull();
   });
 
+  it('closes with the shortcut while the panel search is focused', () => {
+    render(<App />);
+    const button = screen.getByRole('button', { name: 'Hide cart' });
+    button.focus();
+    pressShortcut(button);
+
+    const search = shadow().getByLabelText('Search components');
+    expect(search.getRootNode()).toHaveProperty('activeElement', search);
+    pressShortcut(search);
+
+    expect(shadow().queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
   it('supports a custom shortcut', () => {
     render(<App shortcut="alt+s" />);
     pressShortcut();

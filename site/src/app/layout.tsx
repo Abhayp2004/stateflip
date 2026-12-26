@@ -70,7 +70,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
 
-      <body className="min-h-full flex flex-col">
+      <body id="top" className="min-h-full flex flex-col">
 
         <Script id="theme-boot" strategy="beforeInteractive">
 

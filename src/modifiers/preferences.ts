@@ -59,7 +59,8 @@ function forcedMatch(query: string, state: PreferenceState): boolean | null {
 /** Emulates dark mode, contrast, reduced motion, and forced colors for JS and CSS. */
 export function createPreferencesModifier(): Modifier<PreferenceState> {
   let original: typeof window.matchMedia | null = null;
-  let previousMatchMedia: typeof window.matchMedia | undefined;
+  let previousMatchMedia: PropertyDescriptor | undefined;
+  let patchedMatchMedia: typeof window.matchMedia | undefined;
   let state: PreferenceState = {
     darkMode: false,
     highContrast: false,
@@ -97,7 +98,7 @@ export function createPreferencesModifier(): Modifier<PreferenceState> {
     apply(next) {
       state = next;
       if (!original) {
-        previousMatchMedia = window.matchMedia;
+        previousMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
         original =
           typeof window.matchMedia === 'function'
             ? window.matchMedia.bind(window)
@@ -119,7 +120,7 @@ export function createPreferencesModifier(): Modifier<PreferenceState> {
         style.setAttribute('data-stateflip-ignore', '');
         style.textContent = CSS;
         document.head.appendChild(style);
-        window.matchMedia = (query: string) => {
+        patchedMatchMedia = (query: string) => {
           if (!PREFERENCE_QUERY.test(query.toLowerCase())) return original!(query);
           const listeners = new Set<(event: MediaQueryListEvent) => void>();
           const current = () => forcedMatch(query, state) ?? original!(query).matches;
@@ -156,11 +157,13 @@ export function createPreferencesModifier(): Modifier<PreferenceState> {
           if (fakes.length > MAX_TRACKED) fakes.shift();
           return mql;
         };
+        window.matchMedia = patchedMatchMedia;
       }
       applyAttrs();
       refresh();
     },
     cleanup() {
+      if (!original) return;
       state = {
         darkMode: false,
         highContrast: false,
@@ -168,10 +171,15 @@ export function createPreferencesModifier(): Modifier<PreferenceState> {
         forcedColors: false,
       };
       applyAttrs();
-      if (previousMatchMedia) window.matchMedia = previousMatchMedia;
-      else delete (window as { matchMedia?: typeof window.matchMedia }).matchMedia;
+      if (window.matchMedia === patchedMatchMedia) {
+        if (previousMatchMedia)
+          Object.defineProperty(window, 'matchMedia', previousMatchMedia);
+        else Reflect.deleteProperty(window, 'matchMedia');
+      }
+      refresh();
       original = null;
       previousMatchMedia = undefined;
+      patchedMatchMedia = undefined;
       fakes.length = 0;
       style?.remove();
       style = null;

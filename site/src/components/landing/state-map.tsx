@@ -1,78 +1,74 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Pause, Play } from "lucide-react";
-import { StateGlyph } from "@/components/stateflip/state-glyph";
+import { FileCode2, Pause, Play } from "lucide-react";
 import { useStateFlip } from "@/lib/stateflip/store";
-import type { ForcedState } from "@/lib/stateflip/types";
-
-const STATES: ForcedState[] = ["loading", "empty", "error", "success", "partial"];
-const CAPTIONS = ["Give the skeleton a moment in the spotlight.", "A blank slate still deserves a good design.", "Make the recovery as good as the happy path.", "Everything arrived. Every detail in place.", "Some data is still a real-world scenario."];
+import { useUIState } from "@/lib/stateflip/use-ui-state";
+import { FORCED_STATES, type ForcedState } from "@/lib/stateflip/types";
+import { StatesGallery } from "./states-gallery";
+import { CopyStateLink } from "./copy-state-link";
 
 export function StateMap() {
-  const [active, setActive] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const [inView, setInView] = useState(false);
-  const [reduced, setReduced] = useState(true);
-  const [pageVisible, setPageVisible] = useState(true);
-  const root = useRef<HTMLElement>(null);
+  const region = useRef<HTMLElement>(null);
   const flip = useStateFlip();
+  const { status } = useUIState("UserList");
+  const current = status === "natural" ? "success" : status;
+  const [playing, setPlaying] = useState(false);
+  const [index, setIndex] = useState(0);
+  const active = playing ? FORCED_STATES[index] : current;
 
   useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setReduced(media.matches);
-    const visibility = () => setPageVisible(!document.hidden);
-    sync();
-    visibility();
-    media.addEventListener("change", sync);
-    document.addEventListener("visibilitychange", visibility);
-    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: .2 });
-    if (root.current) observer.observe(root.current);
+    if (!playing) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) setPlaying(false);
+    });
+    if (region.current) observer.observe(region.current);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setIndex(value => (value + 1) % FORCED_STATES.length);
+    }, 2400);
     return () => {
-      media.removeEventListener("change", sync);
-      document.removeEventListener("visibilitychange", visibility);
       observer.disconnect();
+      window.clearInterval(timer);
     };
-  }, []);
+  }, [playing]);
 
-  const running = playing && inView && !reduced && pageVisible;
-  useEffect(() => {
-    if (!running) return;
-    const timer = window.setInterval(() => setActive(value => (value + 1) % STATES.length), 2600);
-    return () => window.clearInterval(timer);
-  }, [running]);
-
-  function tryState() {
-    flip.setForced("UserList", STATES[active]);
+  function showState(state: ForcedState) {
+    setPlaying(false);
+    flip.setForced("UserList", state);
     flip.setSelectedId("UserList");
     const demo = document.getElementById("live-demo");
     demo?.focus({ preventScroll: true });
     demo?.scrollIntoView({ block: "center" });
   }
 
-  return <section ref={root} className="section state-map-section" aria-labelledby="map-title" data-running={running}>
-    <div className="container state-map-layout">
-      <div className="map-copy">
-        <span className="section-tag mono">A different point of view</span>
-        <h2 id="map-title">One component.<br /><span>Every possibility.</span></h2>
-        <p>Your UI is more than its happy path. Explore the states hiding in the same React tree, without leaving your app.</p>
-        <div className="map-legend"><span className="live-square" /><span className="mono">Five states. One real component.</span></div>
-        <button className="text-link" onClick={tryState}>Try {STATES[active]} in the live demo <ArrowUpRight size={16} aria-hidden="true" /></button>
-      </div>
-      <div className="map-console">
-        <div className="map-toolbar mono"><span>State explorer / UserList.tsx</span><button onClick={() => setPlaying(value => !value)} disabled={reduced} aria-label={playing && !reduced ? "Pause state animation" : "Play state animation"}>{playing && !reduced ? <Pause size={13} /> : <Play size={13} />}<span>{reduced ? "Manual" : playing ? "Pause" : "Play"}</span></button></div>
-        <div className="component-map">
-          <svg className="map-connections" viewBox="0 0 600 340" preserveAspectRatio="none" aria-hidden="true">
-            {STATES.map((state, index) => <g key={state} className={index === active ? "connection-active" : ""}>
-              <path d={`M300 98 V145 Q300 164 ${60 + index * 120} 164 V234`} />
-              <path className="connection-packet" d={`M300 98 V145 Q300 164 ${60 + index * 120} 164 V234`} pathLength="100" />
-            </g>)}
-          </svg>
-          <div className="map-root"><span className="map-root-icon"><StateGlyph state="natural" /></span><div><span className="mono">Your component</span><strong>&lt;UserList /&gt;</strong></div><span className="map-root-dot" /></div>
-          <div className="map-nodes">{STATES.map((state, index) => <button key={state} className="map-node" aria-label={`Explore ${state} state`} aria-pressed={index === active} onClick={() => { setPlaying(false); setActive(index); }}><span className="map-node-glyph"><StateGlyph state={state} /></span><span>{state}</span><span className="map-node-index">0{index + 1}</span></button>)}</div>
+  return (
+    <section ref={region} id="states" className="chapter state-map-section" aria-labelledby="states-title">
+      <div className="container">
+        <div className="chapter-head">
+          <div>
+            <p className="chapter-label mono">01 / State explorer</p>
+            <h2 id="states-title">One component. <em>Five states.</em></h2>
+          </div>
+          <p>Select a state to try it in the live demo, or copy a link to share the current view.</p>
         </div>
-        <div className="map-console-footer"><span className="map-state-label"><span className="live-square" />{STATES[active]}</span><p>{CAPTIONS[active]}</p><span className="mono">0{active + 1} / 05</span></div>
+        <div className="map-console">
+          <div className="map-toolbar">
+            <span translate="no"><FileCode2 size={16} aria-hidden="true" /> UserList.tsx</span>
+            <div className="map-actions">
+              <button type="button" aria-pressed={playing} onClick={() => {
+                if (!playing) setIndex((FORCED_STATES.indexOf(current) + 1) % FORCED_STATES.length);
+                else flip.setForced("UserList", active);
+                setPlaying(!playing);
+              }}>
+                {playing ? <Pause size={14} /> : <Play size={14} />}
+                {playing ? "Pause" : "Cycle states"}
+              </button>
+              <CopyStateLink state={active} />
+            </div>
+          </div>
+          <StatesGallery active={active} onSelect={showState} />
+        </div>
       </div>
-    </div>
-  </section>;
+    </section>
+  );
 }

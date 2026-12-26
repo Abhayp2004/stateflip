@@ -103,19 +103,22 @@ export function FloatingPanel({
   const clamp = useCallback(
     (next: FloatingPanelPosition): FloatingPanelPosition => {
       const panel = panelRef.current;
+      const viewport = window.visualViewport;
+      const left = viewport?.offsetLeft ?? 0;
+      const top = viewport?.offsetTop ?? 0;
       const w = panel?.offsetWidth ?? width;
       const h = panel?.offsetHeight ?? 48;
       return {
         x: Math.round(
           Math.min(
-            Math.max(MARGIN, next.x),
-            Math.max(MARGIN, window.innerWidth - w - MARGIN),
+            Math.max(left + MARGIN, next.x),
+            Math.max(MARGIN, left + (viewport?.width ?? window.innerWidth) - w - MARGIN),
           ),
         ),
         y: Math.round(
           Math.min(
-            Math.max(MARGIN, next.y),
-            Math.max(MARGIN, window.innerHeight - h - MARGIN),
+            Math.max(top + MARGIN, next.y),
+            Math.max(MARGIN, top + (viewport?.height ?? window.innerHeight) - h - MARGIN),
           ),
         ),
       };
@@ -170,10 +173,25 @@ export function FloatingPanel({
 
   useEffect(() => {
     if (!open) return;
-    const onResize = () =>
-      setPosition((current) => (current ? clamp(current) : current));
+    const viewport = window.visualViewport;
+    const onResize = () => {
+      const node = panelRef.current;
+      if (!node) return;
+      if (viewport) {
+        node.style.setProperty("--available-height", viewport.height + "px");
+        node.style.setProperty("--available-width", viewport.width + "px");
+      }
+      setPosition(current => current ? clamp(current) : current);
+    };
+    onResize();
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    viewport?.addEventListener("resize", onResize);
+    viewport?.addEventListener("scroll", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      viewport?.removeEventListener("resize", onResize);
+      viewport?.removeEventListener("scroll", onResize);
+    };
   }, [open, clamp]);
 
   const setMinimized = (next: boolean) => {
@@ -289,6 +307,11 @@ export function FloatingPanel({
           aria-label="Move panel"
 
           onKeyDown={(event) => {
+            if (event.key === "Home") {
+              event.preventDefault();
+              commit(defaultPosition ?? { x: window.innerWidth - width - 24, y: 168 });
+              return;
+            }
             const step = event.shiftKey ? 50 : 10;
             const delta: Record<string, [number, number]> = {
               ArrowLeft: [-step, 0],
@@ -368,7 +391,7 @@ export function FloatingPanel({
       </div>
 
       {!minimized ? (
-        <div id={bodyId} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div id={bodyId} className="overlay-scroll">
 
           {children}
 

@@ -110,11 +110,14 @@ export function StateFlipProvider({
     const next = snapshot();
     writeLocal(next);
     if (persist === "url") {
-      const qs = encodeShare(next);
-      const url = qs
-        ? `${window.location.pathname}?${qs}`
-        : window.location.pathname;
-      window.history.replaceState(null, "", url);
+      const url = new URL(window.location.href);
+      const params = new URLSearchParams(encodeShare(next));
+      for (const key of ["uistate", "rtl", "long", "scale", "net"]) {
+        const value = params.get(key);
+        if (value === null) url.searchParams.delete(key);
+        else url.searchParams.set(key, value);
+      }
+      if (url.href !== window.location.href) window.history.replaceState(null, "", url.href);
     }
   }, [snapshot, persist, hydrated]);
 
@@ -124,13 +127,12 @@ export function StateFlipProvider({
         event.shiftKey &&
         event.key.toLowerCase() === "u" &&
         (event.ctrlKey || event.metaKey);
-      if (!isToggle) return;
+      if (!isToggle || event.repeat || event.defaultPrevented) return;
+      const target = event.composedPath()[0];
+      if (target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"))) return;
       event.preventDefault();
-      setOverlayOpen((open) => {
-        const next = !open;
-        if (next) setCollapsed(false);
-        return next;
-      });
+      setCollapsed(false);
+      setOverlayOpen(open => !open);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -171,11 +173,8 @@ export function StateFlipProvider({
   }, []);
 
   const toggleOverlay = useCallback(() => {
-    setOverlayOpen((open) => {
-      const next = !open;
-      if (next) setCollapsed(false);
-      return next;
-    });
+    setCollapsed(false);
+    setOverlayOpen(open => !open);
   }, []);
 
   const resolve = useCallback(

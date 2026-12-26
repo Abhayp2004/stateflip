@@ -8,10 +8,12 @@ export default function OgImage() {
   return new ImageResponse(<div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: palette.bg, color: palette.fg, padding: "48px 64px", fontFamily: "sans-serif" }}>
     <div style={{ display: "flex", justifyContent: "space-between", borderBottom: `1px solid ${palette.line}`, paddingBottom: 24 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <div style={{ width: 20, height: 20, border: `1px solid ${palette.fg}`, borderBottom: `10px solid ${palette.signal}` }} />
-        <span style={{ fontSize: 24 }}>stateflip</span>
+        <svg viewBox="0 0 32 32" width="32" height="32">
+          <path d="M2 4h28l-7 10H2zM30 28H2l7-10h21z" fill={palette.signal} />
+        </svg>
+        <span style={{ fontSize: 24 }}>StateFlip</span>
       </div>
-      <span style={{ fontSize: 16, color: palette.muted }}>REACT DEV TOOL / v0.1</span>
+      <span style={{ fontSize: 16, color: palette.muted }}>REACT DEVELOPER TOOLS</span>
     </div>
     <div style={{ display: "flex", flexDirection: "column", fontSize: 112, letterSpacing: -7, lineHeight: .92 }}>
       <span>Every UI state.</span>

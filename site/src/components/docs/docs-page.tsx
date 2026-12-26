@@ -1,25 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUp, ArrowUpRight, ChevronDown, CodeXml, Link2, List } from "lucide-react";
+import { SegmentedControl } from "@/components/interior/segmented-control";
 import { CodeBlock } from "@/components/site/code-block";
 import { InstallCommand } from "@/components/site/install-command";
+import { Shortcut } from "@/components/site/shortcut";
+import { SECTIONS } from "./sections";
+import "./docs.css";
 
-const NAV = [
-  { href: "#install", label: "Install" },
-  { href: "#provider", label: "Provider" },
-  { href: "#useuistate", label: "useUIState" },
-  { href: "#boundary", label: "StateBoundary" },
-  { href: "#toggles", label: "Global toggles" },
-  { href: "#share", label: "Share links" },
-  { href: "#production", label: "Production" },
-  { href: "#shortcuts", label: "Shortcuts" },
+const COMMANDS = [
+  { label: "npm", value: "npm i -D stateflip" },
+  { label: "pnpm", value: "pnpm add -D stateflip" },
+  { label: "yarn", value: "yarn add -D stateflip" },
+  { label: "bun", value: "bun add -d stateflip" },
 ];
 
-const PROVIDER = `import { StateFlipProvider } from "stateflip";
+const PROVIDER = `"use client";
 
-export function App({ children }: { children: React.ReactNode }) {
-  if (process.env.NODE_ENV === "production") return children;
+import { StateFlipProvider } from "stateflip";
+import type { ReactNode } from "react";
+
+export function Providers({ children }: { children: ReactNode }) {
   return <StateFlipProvider>{children}</StateFlipProvider>;
 }`;
 
@@ -27,276 +30,298 @@ const HOOK = `import { useUIState } from "stateflip";
 
 export function UserList() {
   const query = useUsers();
-  const ui = useUIState("UserList", {
+  const { loading, error, data } = useUIState("UserList", {
     loading: query.isLoading,
     error: query.error,
     data: query.data,
   });
 
-  if (ui.loading) return <Skeleton />;
-  if (ui.empty) return <Empty />;
-  if (ui.error) return <ErrorMessage error={ui.error} />;
-  if (ui.partial) return <List users={query.data.slice(0, 2)} warning />;
-  return <List users={query.data} />;
+  if (loading) return <Skeleton />;
+  if (error) return <ErrorMessage error={error} />;
+  if (!data?.length) return <Empty />;
+  return <List users={data} />;
 }`;
 
 const BOUNDARY = `import { StateBoundary } from "stateflip";
 
 export function PeoplePage() {
   return (
-    <StateBoundary name="PeoplePage">
+    <StateBoundary
+      id="PeoplePage"
+      loading={<Skeleton />}
+      empty={<Empty />}
+      error={<ErrorMessage />}
+    >
       <UserList />
       <InviteForm />
     </StateBoundary>
   );
 }`;
 
-const SHARE = `https://app.example/people?uistate=UserList:error,*:loading&rtl=1&long=1&scale=150&net=slow`;
+const SHARE = "/playground?uistate=UserList:error,*:loading&rtl=1&long=1&scale=150&net=slow";
+
+function SectionNav() {
+  const [active, setActive] = useState<typeof SECTIONS[number]>(SECTIONS[0]);
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const headings = SECTIONS.map(({ id }) => document.getElementById(id)!);
+    function syncSection() {
+      // Include the last heading even when the page ends before it can scroll to the top.
+      const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      const index = atEnd ? headings.length - 1 :
+        headings.findLastIndex(heading => heading.getBoundingClientRect().top <= 160);
+      setActive(SECTIONS[Math.max(index, 0)]);
+    }
+    syncSection();
+    window.addEventListener("scroll", syncSection, { passive: true });
+    window.addEventListener("resize", syncSection);
+    return () => {
+      window.removeEventListener("scroll", syncSection);
+      window.removeEventListener("resize", syncSection);
+    };
+  }, []);
+
+  return (
+    <aside
+      className="docs-sidebar"
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={event => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          toggle.current?.focus();
+        }
+      }}
+    >
+      <button
+        className="docs-nav-toggle"
+        type="button"
+        ref={toggle}
+        aria-controls="docs-nav"
+        aria-expanded={open}
+        onClick={() => setOpen(value => !value)}
+      >
+        <List size={17} aria-hidden="true" />
+        On this page
+        <span>{active.label}</span>
+        <ChevronDown size={15} aria-hidden="true" />
+      </button>
+      <nav id="docs-nav" className="docs-toc" aria-label="On this page" data-open={open}>
+        <p className="mono">Getting started</p>
+        {SECTIONS.map(({ id, label, icon: Icon }) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            aria-current={active.id === id ? "location" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <Icon size={16} strokeWidth={1.7} aria-hidden="true" />
+            {label}
+          </a>
+        ))}
+        <Link className="docs-playground" href="/playground">
+          <CodeXml size={16} aria-hidden="true" />
+          Open playground
+          <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
+      </nav>
+    </aside>
+  );
+}
+
+function Heading({ id }: { id: typeof SECTIONS[number]["id"] }) {
+  const { label } = SECTIONS.find(section => section.id === id)!;
+  return (
+    <h2 id={id} tabIndex={-1}>
+      <a href={`#${id}`}>
+        {label}
+        <Link2 size={17} aria-hidden="true" />
+      </a>
+    </h2>
+  );
+}
+
+function Installer() {
+  const [command, setCommand] = useState(COMMANDS[0].value);
+  return (
+    <div className="docs-installer">
+      <SegmentedControl
+        label="Package manager"
+        value={command}
+        options={COMMANDS}
+        onValueChange={setCommand}
+      />
+      <InstallCommand command={command} />
+    </div>
+  );
+}
 
 export function DocsPage() {
-  const [active, setActive] = useState("#install");
-  useEffect(() => {
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) if (entry.isIntersecting) setActive(`#${entry.target.id}`);
-    }, { rootMargin: "-15% 0px -65% 0px" });
-    NAV.forEach(item => { const el = document.querySelector(item.href); if (el) observer.observe(el); });
-    return () => observer.disconnect();
-  }, []);
-  const toc = <nav className="docs-toc" aria-label="On this page">
-    {NAV.map((item, index) => <a
-      key={item.href}
-      href={item.href}
-      aria-current={active === item.href ? "location" : undefined}
-      onClick={event => { setActive(item.href); event.currentTarget.closest("details")?.removeAttribute("open"); }}>
-      <span>
-        {String(index + 1).padStart(2, "0")}
-      </span>
-      {item.label}
-    </a>)}
-  </nav>;
   return (
     <main id="content" className="container docs-layout">
-
-      <aside className="docs-sidebar">
-        <p className="mono">The field guide / v0.1</p>
-        {toc}
-      </aside>
-
+      <SectionNav />
       <article className="prose-docs">
+        <header>
+          <span className="mono">Documentation</span>
+          <h1>Quickstart</h1>
+          <p>
+            Test loading, empty, error and partial states in your own React app.
+            Wrap the app once, then choose which components to control.
+          </p>
+        </header>
 
-        <span className="mono">Documentation / Quickstart</span>
+        <Heading id="install" />
+        <p>Install StateFlip as a development dependency in a React 18 or 19 project.</p>
+        <Installer />
 
-        <h1>A small change.<br />Every state.</h1>
-
-        <p>Get the overlay on the page you already have. StateFlip works in your live React tree, with your components and your real layout.</p>
-
-        <details className="docs-mobile-toc">
-          <summary className="mono">On this page — 8 sections</summary>
-          {toc}
-        </details>
-
-        <h2 id="install">Install</h2>
-
+        <Heading id="provider" />
         <p>
-          Add it as a dev dependency. The package is designed to disappear from
-          production builds — keep it out of{" "}
-          <code>dependencies</code>. Use <code>npm i -D stateflip</code> if
-          you want the flag explicit.
+          Wrap your app with <code>StateFlipProvider</code> near the root. The overlay
+          uses Shadow DOM to keep its styles separate from yours.
+        </p>
+        <CodeBlock code={PROVIDER} filename="providers.tsx" />
+        <p>
+          By default, StateFlip saves overrides in <code>localStorage</code> under{" "}
+          <code>stateflip:v1</code> so they survive refreshes. Set <code>persist={"{false}"}</code>{" "}
+          to disable storage and share link loading.
         </p>
 
-        <InstallCommand className="mb-6 max-w-md" />
-
-
-        <h2 id="provider">Wrap the tree</h2>
-
+        <Heading id="useuistate" />
         <p>
-          Mount <code>StateFlipProvider</code> near the root of the app you
-          actually run. The overlay renders into a Shadow DOM so your CSS
-          cannot restyle it, and its CSS cannot leak into the page.
+          Pass a stable component ID and your query values to <code>useUIState</code>.
+          Render from the returned values so the overlay can change what you see.
         </p>
-
-        <CodeBlock code={PROVIDER} filename="app-shell.tsx" className="mb-6" />
-
+        <CodeBlock code={HOOK} filename="UserList.tsx" />
         <p>
-          Forced states persist in <code>localStorage</code> under{" "}
-          <code>stateflip:v1</code>. Refresh keeps the last overlay
-          configuration.
+          Press <Shortcut /> and choose <code>UserList</code>. Instances with the
+          same ID switch together. Share links use this ID too.
         </p>
-
-
-        <h2 id="useuistate">useUIState</h2>
-
-        <p>
-          Name the view. Pass the natural loading, error, and data flags you
-          already have. The hook returns the same shape, rewritten when the
-          overlay is forcing a state.
-        </p>
-
-        <CodeBlock code={HOOK} filename="UserList.tsx" className="mb-6" />
-
-        <p>
-          The first argument is the id that appears in the overlay. Keep it
-          stable. Reuse the same string in share links.
-        </p>
-
-        <ul>
-
-          <li>
-            <code>loading</code> — skeleton, spinner, or whatever you already
-            render while waiting
-          </li>
-
-          <li>
-            <code>empty</code> — the query succeeded and there is nothing to
-            show
-          </li>
-
-          <li>
-            <code>error</code> — a string you can put next to Retry
-          </li>
-
-          <li>
-            <code>success</code> — the happy path
-          </li>
-
-          <li>
-            <code>partial</code> — some records arrived; the rest did not
-          </li>
-
-        </ul>
-
-
         <table className="api-table">
-          <caption className="sr-only">useUIState return values</caption>
+          <caption className="sr-only">How useUIState changes query values</caption>
           <thead>
             <tr>
-              <th scope="col">Property</th>
-              <th scope="col">Type</th>
-              <th scope="col">Meaning</th>
+              <th scope="col">State</th>
+              <th scope="col">What the component receives</th>
             </tr>
           </thead>
           <tbody>
-            {[["loading", "boolean", "Render the waiting state"], ["empty", "boolean", "Render an empty result"], ["error", "string | null", "An error message, or no error"], ["partial", "boolean", "Render incomplete data"]].map(([name, type, meaning]) => <tr key={name}>
-              <th scope="row">
-                <code>
-                  {name}
-                </code>
-              </th>
-              <td>
-                <code>
-                  {type}
-                </code>
-              </td>
-              <td>
-                {meaning}
-              </td>
-            </tr>)}
+            <tr>
+              <th scope="row">Loading</th>
+              <td><code>loading</code> is true, <code>data</code> is undefined and the error clears.</td>
+            </tr>
+            <tr>
+              <th scope="row">Empty</th>
+              <td>An empty value matching the data shape, such as <code>[]</code> for a list.</td>
+            </tr>
+            <tr>
+              <th scope="row">Error</th>
+              <td>The original error or a generated <code>Error</code>. Loading stops.</td>
+            </tr>
+            <tr>
+              <th scope="row">Partial</th>
+              <td>The first list item or the first key of an object.</td>
+            </tr>
+            <tr>
+              <th scope="row">Real</th>
+              <td>Your original values. Select this to clear a forced state.</td>
+            </tr>
           </tbody>
         </table>
 
-        <h2 id="boundary">StateBoundary</h2>
+        <p>Use the third argument to <code>useUIState</code> to limit the available states
+          with <code>states</code> or supply custom empty, partial and error values
+          through <code>mocks</code>. Instances with the same ID switch together.</p>
 
+        <Heading id="boundary" />
         <p>
-          When you cannot thread the hook through a third-party tree, wrap it.
-          The overlay can still force loading, empty, and error around the
-          children. Prefer <code>useUIState</code> when you own the render.
+          To test a component you can’t edit, wrap it in <code>StateBoundary</code>.
+          The overlay offers the fallbacks you provide. Selecting one temporarily
+          replaces the children.
         </p>
+        <CodeBlock code={BOUNDARY} filename="PeoplePage.tsx" />
 
-        <CodeBlock code={BOUNDARY} filename="PeoplePage.tsx" className="mb-6" />
+        <Heading id="toggles" />
+        <p>Combine a component state with page conditions to see how the layout holds up.</p>
+        <dl>
+          <div><dt>Right to left</dt><dd>Sets <code>dir=&quot;rtl&quot;</code> on the document to reveal alignment issues.</dd></div>
+          <div><dt>Long text</dt><dd>Extends visible text by about 40% to simulate longer translations.</dd></div>
+          <div><dt>Font scale</dt><dd>Increases the root font size to 125% or 150%.</dd></div>
+          <div><dt>Network</dt><dd>Delays new fetch and XHR requests by three seconds by default, or makes them fail.</dd></div>
+        </dl>
 
+        <dl>
+          <div><dt>URL rules</dt><dd>Match an endpoint by substring or wildcard. Simulate delays, HTTP 500, timeouts, empty bodies or malformed JSON.</dd></div>
+          <div><dt>Data stress</dt><dd>Try zero, one or 1,000 rows, null fields, emoji and unbroken words. A component override takes priority.</dd></div>
+          <div><dt>Layout</dt><dd>Try 390, 768 or 1,280 pixel widths, zoom up to 200% and outline clipped text.</dd></div>
+          <div><dt>Preferences</dt><dd>Simulate dark mode, high contrast, reduced motion and forced colors.</dd></div>
+          <div><dt>Locale</dt><dd>Preview default number and date formats for English, German, Japanese or Arabic. Explicit locale arguments stay intact.</dd></div>
+          <div><dt>Device</dt><dd>Simulate main-thread stalls and time skeletons. The panel flags samples shorter than 100 ms or longer than three seconds.</dd></div>
+        </dl>
 
-        <h2 id="toggles">Global toggles</h2>
+        <Heading id="workflows" />
+        <p>The website overlay lets you save and replay demo scenarios. Install StateFlip in your development app to run the full set of checks against your own components.</p>
+        <dl>
+          <div><dt>Scenarios</dt><dd>Combine overrides and modifiers, then save the combination by name. Replay it later or replace it by saving under the same name. The browser stores up to 50 scenarios.</dd></div>
+          <div><dt>Accessibility</dt><dd>Force a state and run the accessibility check. Review focus order and keyboard traps. Install the optional <code>axe-core</code> peer for contrast, label and ARIA checks. Focus an issue to locate it on the page.</dd></div>
+          <div><dt>Reactions</dt><dd>Wrap a region in <code>StateBoundary</code> or add <code>data-stateflip-id</code> with the registered ID. Probe a state to compare its markup with the real view. Green outlines show changes and dashed red outlines show unchanged markup.</dd></div>
+          <div><dt>Coverage</dt><dd>Run the report to probe each offered state. Review ignored empty and error states separately from unmeasured components. Copy the Markdown table into a pull request.</dd></div>
+          <div><dt>Test exports</dt><dd>Export the current view or a saved scenario as a Playwright test, Cypress test or Storybook story. Run tests against a development server with the provider enabled.</dd></div>
+        </dl>
+        <p>Probes temporarily change component states and restore them afterward. Keyboard checks briefly move focus.</p>
 
-        <p>These apply to the whole page, independent of per-component state.</p>
-
-        <ul>
-
-          <li>
-            <strong>Right to left</strong> — sets <code>dir=&quot;rtl&quot;</code> on
-            the demo root. Use it to catch mirrored layout bugs.
-          </li>
-
-          <li>
-            <strong>Long text</strong> — pseudo-localization padding. Names and
-            labels grow the way a German or Finnish string will.
-          </li>
-
-          <li>
-            <strong>Font scale</strong> — 125% and 150%. The layout you never
-            checked at the system setting.
-          </li>
-
-          <li>
-            <strong>Fetch</strong> — <code>slow</code> holds the loading state
-            for 1.8s. <code>fail</code> turns natural success into error.
-          </li>
-
-        </ul>
-
-
-        <h2 id="share">Share links</h2>
-
+        <Heading id="share" />
         <p>
-          Copy share link writes the current overlay into the query string.
-          Anyone opening that URL gets the same forced states.
+          Choose <strong>Copy share link</strong> in the overlay to save your overrides and
+          modifiers in the <code>uistate</code> query parameter. On a page with StateFlip
+          enabled, the link takes priority over saved settings.
         </p>
-
-        <CodeBlock code={SHARE} filename="Share URL" language="text" className="mb-6" />
-
         <p>
-          <code>uistate</code> is a comma-separated list of{" "}
-          <code>Name:state</code> pairs. <code>*</code> is the whole page.{" "}
-          <code>rtl</code>, <code>long</code>, <code>scale</code>, and{" "}
-          <code>net</code> carry the global toggles.
+          The playground uses a readable version. Each <code>Name:state</code> pair
+          targets a component, and <code>*</code> sets the page default. The other
+          parameters set direction, text length, font scale and network speed.
         </p>
+        <CodeBlock code={SHARE} filename="Playground URL" language="text" className="docs-url" />
+        <Link className="docs-action" href={SHARE}>
+          Try this state in the playground <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
 
-
-        <h2 id="production">Production stripping</h2>
-
+        <Heading id="production" />
         <p>
-          Ship the provider behind a{" "}
-          <code>process.env.NODE_ENV</code> check, or rely on the package
-          export map: production builds resolve to a no-op. The overlay, the
-          shortcut, and the Shadow DOM host are not present in the customer
-          bundle.
+          When <code>NODE_ENV</code> is <code>production</code>, the provider renders
+          only its children. The overlay, keyboard listeners and network patches stay off.
         </p>
-
         <p className="docs-callout">
-          Do not dynamically import StateFlip in production to “be safe later.”
-          Keep it a devDependency and let the bundler drop it.
+          To remove the remaining runtime code, alias <code>stateflip</code> to{" "}
+          <code>stateflip/noop</code> in your production build.
         </p>
 
+        <p>Use <code>stateflip/vite</code> or <code>stateflip/next</code> to configure the production alias.
+          The providers in <code>stateflip/next-app</code> and <code>stateflip/react-router</code> clear reports on route changes.
+          For Storybook, register <code>withStateFlip</code> from <code>stateflip/storybook</code> as a decorator.</p>
 
-        <h2 id="shortcuts">Keyboard</h2>
-
-        <ul>
-
-          <li>
-            <code>Ctrl+Shift+U</code> — open or close the overlay. The same
-            chord on macOS with Control or Meta.
-          </li>
-
-          <li>
-            Overlay search is a normal text field. Type to filter the
-            component list.
-          </li>
-
-          <li>Focus the panel’s move handle and use arrow keys to nudge it. Hold Shift for larger steps. Press Escape to close.</li>
-
-          <li>
-            Collapse returns a pill. Click the pill, or press the shortcut
-            again, to restore the panel.
-          </li>
-
-        </ul>
-
+        <Heading id="shortcuts" />
         <p>
-          Ready to try it without installing? Open the{" "}
-          <Link href="/playground">playground</Link>.
+          Type in the overlay search box to filter components. To reposition the
+          panel, focus its move handle first.
         </p>
-
+        <dl className="docs-keys">
+          <div><dt><Shortcut /></dt><dd>Open or close the panel.</dd></div>
+          <div><dt>Arrow keys</dt><dd>Move the panel. Hold <kbd>Shift</kbd> for larger steps.</dd></div>
+          <div><dt><kbd>Home</kbd></dt><dd>Return the panel to its original position.</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Close the panel. Click the active overrides badge to reopen it.</dd></div>
+        </dl>
+        <footer>
+          <Link className="docs-action" href="/playground">
+            Open playground <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
+          <a className="docs-action" href="#content">
+            Back to top <ArrowUp size={15} aria-hidden="true" />
+          </a>
+        </footer>
       </article>
-
     </main>
   );
 }

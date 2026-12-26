@@ -4,7 +4,7 @@ import { PlaygroundApp } from "@/components/playground/playground-app";
 export const metadata: Metadata = {
   title: "Playground",
   description:
-    "A fake ops dashboard with a working StateFlip overlay. Flip UserList, Profile, and Feed. Toggle RTL, long text, type scale, and fetch.",
+    "Try StateFlip on a live React dashboard. Switch component states and test right-to-left layouts, long text, larger fonts, and slow requests.",
 };
 
 export default function Page() {

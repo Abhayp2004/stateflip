@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Wordmark } from "./mark";
+import { CommandMenu } from "./command-menu";
 import { ThemeToggle } from "./theme-toggle";
 
 const LINKS = [
   { href: "/#how-it-works", label: "How it works" },
+  { href: "/#features", label: "Features" },
   { href: "/docs", label: "Docs" },
   { href: "/playground", label: "Playground" },
   { href: "/#faq-title", label: "FAQ" },
@@ -21,12 +23,14 @@ export function Nav() {
   const links = LINKS.map(({ href, label }) => (
     <Link key={href} href={href} aria-current={path === href ? "page" : undefined}
       onClick={() => setOpen(false)}>
-      {label}
+      {label}{href === "/playground" && <ArrowUpRight size={14} aria-hidden="true" />}
     </Link>
   ));
 
   return (
-    <header className="site-header" onKeyDown={event => {
+    <header className="site-header" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }} onKeyDown={event => {
       if (open && event.key === "Escape") {
         setOpen(false);
         trigger.current?.focus();
@@ -39,6 +43,7 @@ export function Nav() {
         </Link>
         <nav className="desktop-dock" aria-label="Primary">{links}</nav>
         <div className="nav-actions">
+          <CommandMenu />
           <ThemeToggle />
           <button ref={trigger} className="icon-button menu-toggle" type="button"
             aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}

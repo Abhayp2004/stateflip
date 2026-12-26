@@ -1,0 +1,263 @@
+/* Keep the rail aligned with the masthead and limit the measure of the guide. */
+.container.docs-layout {
+  --docs-edge: 8px;
+  --docs-text: color-mix(in srgb, var(--fg-muted) 65%, var(--fg));
+  width: min(88%, calc(100% - 2 * var(--gutter)));
+  max-width: 1240px;
+  grid-template-columns: clamp(196px, 19vw, 236px) minmax(0, 760px);
+  gap: clamp(48px, 7vw, 100px);
+  padding-block: 56px 112px;
+}
+
+.docs-layout .docs-sidebar {
+  top: 120px;
+  max-height: calc(100dvh - 148px);
+  overflow-y: auto;
+}
+
+.docs-layout .docs-nav-toggle { display: none; }
+.docs-layout .docs-toc { align-items: stretch; }
+.docs-layout .docs-toc .mono { margin: 0 0 16px 12px; }
+.docs-layout .docs-toc a {
+  gap: 12px;
+  font-size: 14px;
+  padding-inline: 12px;
+  border-radius: var(--radius);
+  outline-offset: -2px;
+}
+
+.docs-layout .docs-toc a[aria-current] {
+  background: color-mix(in srgb, var(--signal) 8%, var(--bg));
+  box-shadow: inset 2px 0 var(--signal);
+  font-weight: 500;
+}
+
+.docs-layout a.docs-playground {
+  border-top: 1px solid var(--line-strong);
+  margin-top: 20px;
+  padding-top: 12px;
+  min-height: 56px;
+  color: var(--fg);
+}
+
+.docs-layout .docs-playground svg:last-child { margin-left: auto; }
+.docs-layout .prose-docs p {
+  line-height: 1.7;
+  color: var(--docs-text);
+  max-width: 68ch;
+  margin-bottom: 16px;
+}
+
+.docs-layout .prose-docs .mono { color: var(--signal-ink); }
+.docs-layout .prose-docs h1 {
+  margin: 14px 0 16px;
+  font-size: clamp(44px, 4.4vw, 64px);
+  letter-spacing: -.055em;
+  line-height: 1.05;
+}
+
+.docs-layout .prose-docs header p { font-size: clamp(16px, 1.4vw, 18px); }
+.docs-layout .prose-docs h2 {
+  margin-block: 44px 12px;
+  padding-top: 32px;
+  border-color: var(--line);
+  font-size: clamp(25px, 2.3vw, 31px);
+}
+
+.docs-layout .prose-docs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.docs-layout h2 a svg { color: var(--fg-muted); }
+.docs-layout .prose-docs .docs-action {
+  color: var(--signal-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.docs-layout .prose-docs p > code,
+.docs-layout .prose-docs td code,
+.docs-layout .prose-docs dd code {
+  padding: 2px 4px;
+  font-size: .87em;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.docs-layout .code-block,
+.docs-layout .docs-installer {
+  margin-block: 22px;
+  border-radius: var(--docs-edge);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+
+.docs-layout .code-block-header {
+  padding-inline: 20px;
+  min-height: 46px;
+}
+
+.docs-layout .code-block-header > span,
+.docs-layout .code-block-header button { font-size: 12px; }
+.docs-layout .code-content {
+  padding: 20px;
+  font-size: 13px;
+  line-height: 1.75;
+  outline-offset: -2px;
+}
+
+.docs-layout .docs-url { margin-bottom: 6px; }
+.docs-layout .docs-url pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.docs-layout .docs-installer .segments {
+  background: transparent;
+  border: none;
+  display: flex;
+  gap: 14px;
+  padding: 0 16px;
+}
+
+.docs-layout .docs-installer .segments button {
+  min-width: 44px;
+  border-radius: 0;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.docs-layout .docs-installer .segments [aria-checked="true"] {
+  color: var(--fg);
+  background: transparent;
+  box-shadow: inset 0 -2px var(--signal);
+}
+
+.docs-layout .docs-installer .install-command {
+  min-height: 62px;
+  font-size: 16px;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--docs-edge) var(--docs-edge);
+  padding-inline: 20px 8px;
+  max-width: none;
+}
+
+.docs-layout .install-command button { border: none; }
+.docs-layout .api-table { font-size: 15px; margin-block: 24px; }
+.docs-layout .api-table th,
+.docs-layout .api-table td { padding-block: 14px; font-size: inherit; line-height: 1.6; }
+.docs-layout .api-table td { color: var(--docs-text); }
+.docs-layout .api-table th:first-child { width: 25%; }
+.docs-layout .api-table thead th { font-size: 13px; color: var(--fg-muted); }
+.docs-layout .prose-docs dl > div {
+  display: grid;
+  grid-template-columns: 25% 1fr;
+  gap: 12px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.docs-layout .prose-docs dt { font-weight: 500; }
+.docs-layout .prose-docs dd { color: var(--docs-text); }
+.docs-layout .prose-docs .docs-keys > div { grid-template-columns: minmax(158px, 25%) 1fr; }
+.docs-layout .docs-keys kbd {
+  padding: 3px 6px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font: 12px var(--font-geist-mono), monospace;
+}
+
+.docs-layout .docs-callout {
+  margin-top: 24px;
+  padding: 14px 20px;
+  border: none;
+  border-left: 2px solid var(--signal);
+  background: var(--surface);
+}
+
+.docs-layout .prose-docs footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 28px;
+}
+
+.docs-layout .prose-docs footer a:last-child { color: var(--fg-muted); }
+
+@media (hover: hover) {
+  .docs-layout .docs-toc a:not([aria-current]):hover { color: var(--fg); background: var(--surface-2); }
+  .docs-layout .code-block-header button:hover,
+  .docs-layout .install-command button:hover,
+  .docs-layout .docs-installer .segments button:hover { color: var(--signal-ink); }
+  .docs-layout .docs-action:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .docs-layout h2 a svg { opacity: 0; }
+  .docs-layout h2 a:is(:hover, :focus-visible) svg { opacity: 1; color: var(--signal-ink); }
+}
+
+@media (max-width: 1100px) {
+  .container.docs-layout { width: calc(100% - 2 * var(--gutter)); }
+}
+
+@media (max-width: 900px) {
+  .container.docs-layout {
+    display: block;
+    padding-top: 0;
+    max-width: 760px;
+  }
+  .docs-layout .docs-sidebar {
+    --nav-height: 72px;
+    display: block;
+    position: sticky;
+    top: var(--nav-height);
+    z-index: 10;
+    overflow: visible;
+    background: var(--bg);
+    margin-bottom: 32px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .docs-layout .docs-nav-toggle {
+    width: 100%;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--fg-muted);
+    font-size: 13px;
+  }
+  .docs-layout .docs-nav-toggle span { margin-left: auto; color: var(--fg); }
+  .docs-layout .docs-nav-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+  .docs-layout .docs-toc[data-open="false"] { display: none; }
+  .docs-layout .docs-toc {
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    padding: 8px;
+    overflow-y: auto;
+    max-height: calc(100dvh - var(--nav-height) - 68px);
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    box-shadow: var(--panel-shadow);
+    border-radius: 0 0 var(--docs-edge) var(--docs-edge);
+  }
+  .docs-layout .docs-toc .mono { display: none; }
+  .docs-layout .prose-docs h2 { scroll-margin-top: 136px; margin-top: 32px; padding-top: 20px; }
+}
+
+@media (max-width: 767px) {
+  .docs-layout .docs-sidebar { --nav-height: 64px; }
+  .docs-layout .api-table,
+  .docs-layout .prose-docs dl > div { font-size: 14px; }
+  .docs-layout .code-content { padding: 14px; font-size: 12px; }
+  .docs-layout .code-block-header { padding-inline: 14px; }
+  .docs-layout .docs-installer .install-command { gap: 8px; padding-left: 14px; font-size: 15px; }
+}
+
+@media (max-width: 500px) {
+  .docs-layout .prose-docs dl > div,
+  .docs-layout .prose-docs .docs-keys > div { grid-template-columns: 1fr; gap: 6px; }
+}

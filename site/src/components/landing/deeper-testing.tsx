@@ -50,33 +50,12 @@ function germanExpand(text: string) {
 
 const SAMPLE_DATE = new Date(Date.UTC(2026, 2, 14, 9, 30));
 
-export function DeeperTesting() {
-  return <section className="section deeper-section" aria-labelledby="deeper-title">
-    <div className="container">
-      <div className="section-heading">
-        <p className="mono">04 / Deeper testing <span className="deeper-tag">v0.2</span></p>
-        <h2 id="deeper-title">Break it on purpose.<br />Before they do.</h2>
-        <p>Networks, data, layout, preferences,<br />locales and slow devices. One panel.</p>
-      </div>
-      <div className="feature-grid">
-        <NetworkCell />
-        <DataCell />
-        <LayoutCell />
-        <PreferencesCell />
-        <LocaleCell />
-        <DeviceCell />
-      </div>
-    </div>
-  </section>;
-}
-
-function NetworkCell() {
+export function NetworkCell() {
   const [pattern, setPattern] = useState(PATTERNS[0]);
   const [action, setAction] = useState<Action>("500");
   return <article className="feature-cell deeper-network">
-    <span className="mono">01 — Network by URL</span>
-    <h3>One endpoint.<br />A bad day.</h3>
-    <p>Delay it, fail it, time it out, or send nothing back.<br />Works for <code>fetch</code> and XHR. Everything else stays real.</p>
+    <h3>Network by URL</h3>
+    <p>Change matching fetch and XHR requests while other endpoints respond normally.</p>
     <div className="toggle-lab">
       <div className="toggle-lab-controls">
         <span className="mono">Pattern</span>
@@ -104,19 +83,19 @@ function NetworkCell() {
   </article>;
 }
 
-function DataCell() {
+export function DataCell() {
   const [mode, setMode] = useState<Stress>("thousand");
   const rows = stressed(mode);
   const count = mode === "thousand" ? 1000 : rows.length;
   return <article className="feature-cell deeper-data">
-    <span className="mono">02 — Data stress</span>
-    <h3>Zero, one,<br />or a thousand.</h3>
+    <h3>Data stress</h3>
+    <p>Try different shapes of data from <code>useUIState</code>.</p>
     <SegmentedControl
       className="deeper-segments"
       label="Data stress"
       value={mode}
       onValueChange={v => setMode(v as Stress)}
-      options={[{ value: "zero", label: "0" }, { value: "one", label: "1" }, { value: "thousand", label: "1k" }, { value: "nulls", label: "null" }, { value: "emoji", label: "😀" }, { value: "longWords", label: "Long" }]} />
+      options={[{ value: "zero", label: "0" }, { value: "one", label: "1" }, { value: "thousand", label: "1k" }, { value: "nulls", label: "null" }, { value: "emoji", label: "Emoji" }, { value: "longWords", label: "Long" }]} />
     <div className="stress-preview" aria-live="polite">
       <span className="mono">{count} {count === 1 ? "item" : "items"}</span>
       {rows.length === 0 ? <p className="stress-empty">No teammates yet</p> : <ul>
@@ -127,20 +106,19 @@ function DataCell() {
         {mode === "thousand" && <li className="stress-more mono">+ 997 more rows</li>}
       </ul>}
     </div>
-    <p>Rewrites live data from <code>useUIState</code>.<br />Forced component states still win.</p>
   </article>;
 }
 
 const VIEWPORT_WIDTH: Record<Viewport, number> = { mobile: 390, tablet: 768, desktop: 1280 };
 
-function LayoutCell() {
+export function LayoutCell() {
   const [viewport, setViewport] = useState<Viewport>("mobile");
   const [zoom, setZoom] = useState("1.5");
   const [overflow, setOverflow] = useState(true);
   const frame = viewport === "mobile" ? 34 : viewport === "tablet" ? 64 : 100;
   return <article className="feature-cell deeper-layout">
-    <span className="mono">03 — Layout stress</span>
-    <h3>Squeeze it.<br />Zoom it.</h3>
+    <h3>Layout and zoom</h3>
+    <p>Compare viewport sizes and highlight clipped text.</p>
     <div className="toggle-lab-controls deeper-inline">
       <SegmentedControl label="Viewport preset" value={viewport} onValueChange={v => setViewport(v as Viewport)} options={[{ value: "mobile", label: "Mobile" }, { value: "tablet", label: "Tablet" }, { value: "desktop", label: "Desktop" }]} />
       <SegmentedControl label="Zoom" value={zoom} onValueChange={setZoom} options={["1", "1.5", "2"].map(v => ({ value: v, label: `${Number(v) * 100}%` }))} />
@@ -153,18 +131,17 @@ function LayoutCell() {
         <span className="layout-clip" data-flagged={overflow}>verylongunbrokenidentifier-0x9f3a2c-production-eu-west</span>
       </div>
     </div>
-    <p>Clipped and overflowing elements get a red outline.<br />The panel itself never zooms.</p>
   </article>;
 }
 
-function PreferencesCell() {
+export function PreferencesCell() {
   const [dark, setDark] = useState(true);
   const [contrast, setContrast] = useState(false);
   const [motion, setMotion] = useState(false);
   const [forced, setForced] = useState(false);
   return <article className="feature-cell deeper-prefs">
-    <span className="mono">04 — Theme and preferences</span>
-    <h3>Every user setting.<br />No system settings.</h3>
+    <h3>System preferences</h3>
+    <p>Preview accessibility settings without changing them on your device.</p>
     <div className="toggle-lab">
       <div className="toggle-lab-controls">
         <label>Dark mode<Switch checked={dark} onCheckedChange={setDark} aria-label="Emulate dark mode" /></label>
@@ -176,14 +153,14 @@ function PreferencesCell() {
         <span className="prefs-spinner" aria-hidden="true" />
         <strong>Weekly report</strong>
         <p>Ready to export</p>
-        <button type="button" tabIndex={-1}>Download</button>
+        <span className="prefs-sample">Download</span>
         <code className="mono">matchMedia(&apos;(prefers-color-scheme: dark)&apos;).matches === {String(dark)}</code>
       </div>
     </div>
   </article>;
 }
 
-function LocaleCell() {
+export function LocaleCell() {
   const [locale, setLocale] = useState<Locale>("de-DE");
   const [german, setGerman] = useState(false);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(SAMPLE_DATE);
@@ -191,8 +168,8 @@ function LocaleCell() {
   const big = new Intl.NumberFormat(locale).format(9876543.21);
   const label = german ? germanExpand("Save changes") : "Save changes";
   return <article className="feature-cell deeper-locale">
-    <span className="mono">05 — Locale</span>
-    <h3>Same app.<br />Another country.</h3>
+    <h3>Locale and formatting</h3>
+    <p>See how dates, prices, and large numbers change across locales.</p>
     <SegmentedControl className="deeper-segments" label="Locale" value={locale} onValueChange={v => setLocale(v as Locale)} options={[{ value: "en-US", label: "en-US" }, { value: "de-DE", label: "de-DE" }, { value: "ja-JP", label: "ja-JP" }, { value: "ar-EG", label: "ar-EG" }]} />
     <dl className="locale-sheet" lang={locale} aria-live="polite">
       <div><dt className="mono">Date</dt><dd>{date}</dd></div>
@@ -203,13 +180,12 @@ function LocaleCell() {
       <label>German-length text<Switch checked={german} onCheckedChange={setGerman} aria-label="Expand text to German length" /></label>
     </div>
     <span className="locale-button">{label}</span>
-    <p>Patches <code>Intl</code>, <code>toLocaleString</code> and <code>navigator.language</code>.</p>
   </article>;
 }
 
 const BASE_MS = 600;
 
-function DeviceCell() {
+export function DeviceCell() {
   const [cpu, setCpu] = useState("4");
   const [busy, setBusy] = useState(false);
   const [samples, setSamples] = useState<{ cpu: string; ms: number }[]>([]);
@@ -225,8 +201,8 @@ function DeviceCell() {
     }, ms);
   }
   return <article className="feature-cell deeper-device">
-    <span className="mono">06 — Slow device</span>
-    <h3>A cheaper phone.<br />On your laptop.</h3>
+    <h3>Slow devices</h3>
+    <p>This preview simulates a 600 ms load at different speeds. Times above three seconds trigger a warning.</p>
     <div className="toggle-lab">
       <div className="toggle-lab-controls">
         <span className="mono">CPU throttle</span>
@@ -245,6 +221,5 @@ function DeviceCell() {
         </ol>
       </div>
     </div>
-    <p>Burns a slice of each frame, then times every<br /><code>aria-busy</code> region. Warns above 3 s.</p>
   </article>;
 }

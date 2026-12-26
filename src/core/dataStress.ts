@@ -7,27 +7,26 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-function mapStrings(value: unknown, fn: (text: string) => string): unknown {
-  if (typeof value === 'string') return fn(value);
-  if (Array.isArray(value)) return value.map((item) => mapStrings(item, fn));
-  if (isPlainObject(value)) {
-    const out: Record<string, unknown> = {};
-    for (const [key, child] of Object.entries(value)) out[key] = mapStrings(child, fn);
-    return out;
-  }
-  return value;
-}
+const IDENTITY_FIELD = /^(?:id|key|slug|sku|uuid)s?$/i;
+const ASSET_FIELD =
+  /^(?:image|photo|thumbnail|avatar|icon|video|audio|asset|src|href|url|uri|path)s?(?:[_-]?(?:id|url|uri|src|path)s?)?$/i;
+const RESOURCE_STRING = /^(?:(?:https?|data|blob|mailto|tel):|\.{0,2}\/|#)\S+$/i;
 
-function nullFields(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(nullFields);
+/** Keeps keys and resource references usable while stressing renderable data. */
+function mapFields(value: unknown, transform: (value: unknown) => unknown): unknown {
+  if (Array.isArray(value)) return value.map((item) => mapFields(item, transform));
   if (isPlainObject(value)) {
     const out: Record<string, unknown> = {};
     for (const [key, child] of Object.entries(value)) {
-      out[key] = child !== null && typeof child === 'object' ? nullFields(child) : null;
+      out[key] =
+        IDENTITY_FIELD.test(key) || ASSET_FIELD.test(key)
+          ? child
+          : mapFields(child, transform);
     }
     return out;
   }
-  return null;
+  if (typeof value === 'string' && RESOURCE_STRING.test(value)) return value;
+  return transform(value);
 }
 
 function thousandOf(value: unknown): unknown {
@@ -59,10 +58,14 @@ export function stressData(data: unknown, mode: DataStress): unknown {
     case 'thousand':
       return thousandOf(data);
     case 'nulls':
-      return nullFields(data);
+      return mapFields(data, () => null);
     case 'emoji':
-      return mapStrings(data, (text) => `${text} 😀`);
+      return mapFields(data, (value) =>
+        typeof value === 'string' ? `${value} 😀` : value,
+      );
     case 'longWords':
-      return mapStrings(data, (text) => text.replace(/\S+/g, LONG_WORD));
+      return mapFields(data, (value) =>
+        typeof value === 'string' ? value.replace(/\S+/g, LONG_WORD) : value,
+      );
   }
 }

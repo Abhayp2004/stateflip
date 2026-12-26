@@ -13,10 +13,11 @@ import {
   type NetworkMode,
   type UIState,
 } from "@/lib/stateflip/types";
+import { Mark } from "@/components/site/mark";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScenarioControls } from "./scenario-controls";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { FloatingPanel } from "@/components/klyv/floating-panel";
 
@@ -82,7 +83,7 @@ function OverlayBody() {
     flip.selectedId === "*" ? flip.pageForced : selectedState;
 
   return (
-    <div className="overlay-body flex h-full min-h-0 flex-col">
+    <div className="overlay-body">
 
       <div className="px-3 pt-3">
 
@@ -172,7 +173,7 @@ function OverlayBody() {
       <Separator className="mt-2" />
 
 
-      <ScrollArea className="h-28 shrink-0">
+
 
         <ul className="px-1.5 py-1.5" aria-label="Registered components">
 
@@ -233,7 +234,7 @@ function OverlayBody() {
 
         </ul>
 
-      </ScrollArea>
+
 
 
       <Separator />
@@ -361,6 +362,8 @@ function OverlayBody() {
       </div>
 
 
+      <ScenarioControls />
+      <a className="workflow-link" href="/docs#workflows">Accessibility, coverage &amp; test exports →</a>
       <p className="overlay-status" role="status" aria-live="polite" aria-atomic="true">
         {copyError ? "Clipboard unavailable. Copy the URL from your address bar." : copied ? "Share link copied." : `${flip.selectedId === "*" ? "Whole page" : selected?.label ?? "View"}: ${stateValue} · ${flip.globals.fontScale}%${flip.globals.rtl ? " · RTL" : ""}${flip.globals.longText ? " · Long text" : ""} · Fetch ${flip.globals.network}`}
       </p>
@@ -428,19 +431,10 @@ function OverlayPill() {
       aria-label={`Open StateFlip overlay: ${selected}${forcedCount ? `, ${forcedCount} forced` : ""}`}
     >
 
-      <span
-        aria-hidden
-        className="grid size-3.5 grid-rows-2 gap-px overflow-hidden"
-      >
-
-        <span className="bg-foreground/80" />
-
-        <span className="bg-primary" />
-
-      </span>
+      <Mark className="size-4" />
 
       <span className="font-mono text-[11px]" translate="no">
-        stateflip
+        StateFlip
       </span>
 
       <span className="h-3 w-px bg-border" aria-hidden />
@@ -475,14 +469,31 @@ export function OverlayPanel({
   const flip = useStateFlip();
   const reduce = useReducedMotion();
 
-  // The homepage has its own launcher above the fold.
+  // On small screens the launcher has a dedicated place in the document.
+  // On desktop keep the floating button clear of the footer links and artwork.
   const [showLauncher, setShowLauncher] = useState(!launcherAfterId);
   useEffect(() => {
-    const section = launcherAfterId && document.getElementById(launcherAfterId);
-    if (!section) return;
-    const observer = new IntersectionObserver(([entry]) => setShowLauncher(!entry.isIntersecting));
-    observer.observe(section);
-    return () => observer.disconnect();
+    const intro = launcherAfterId ? document.getElementById(launcherAfterId) : null;
+    const footer = document.querySelector(".site-footer");
+    const inline = window.matchMedia("(max-width: 767px)");
+    let introVisible = Boolean(intro);
+    let footerVisible = false;
+    const sync = () => setShowLauncher(inline.matches || (!introVisible && !footerVisible));
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.target === intro) introVisible = entry.isIntersecting;
+        if (entry.target === footer) footerVisible = entry.isIntersecting;
+      }
+      sync();
+    });
+    if (intro) observer.observe(intro);
+    if (footer) observer.observe(footer);
+    sync();
+    inline.addEventListener("change", sync);
+    return () => {
+      observer.disconnect();
+      inline.removeEventListener("change", sync);
+    };
   }, [launcherAfterId]);
 
   if (placement === "embedded") {
@@ -503,21 +514,10 @@ export function OverlayPanel({
 
         <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
 
-          <span
-
-            aria-hidden
-
-            className="grid size-4 grid-rows-2 gap-px overflow-hidden"
-          >
-
-            <span className="bg-foreground/80" />
-
-            <span className="bg-primary" />
-
-          </span>
+          <Mark className="size-4" />
 
           <span className="font-mono text-[12px] tracking-tight" translate="no">
-            stateflip
+            StateFlip
           </span>
 
         </div>
@@ -542,7 +542,7 @@ export function OverlayPanel({
           flip.setOverlayOpen(false);
         }}
 
-        title="stateflip"
+        title="StateFlip"
 
         width={380}
 

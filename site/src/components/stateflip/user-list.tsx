@@ -4,15 +4,22 @@ import { MapPin } from "lucide-react";
 import { useUIState } from "@/lib/stateflip/use-ui-state";
 import { useStateFlip } from "@/lib/stateflip/store";
 import { padText } from "@/lib/stateflip/pad";
+import type { UIState } from "@/lib/stateflip/types";
 import { USERS } from "@/lib/stateflip/data";
 import { FlipSurface } from "./flip-surface";
 import { UserAvatar } from "./user-avatar";
 import { DemoShell, EmptyState, ErrorState, PartialBanner, SkeletonRows } from "./demo-states";
 
+export function visibleUsers(status: UIState) {
+  if (status === "success") return USERS;
+  if (status === "partial") return USERS.slice(0, 2);
+  return [];
+}
+
 export function UserList({ title = "UserList" }: { title?: string }) {
   const { status, error } = useUIState("UserList", { data: USERS });
   const { globals, setForced, setGlobals, pageForced } = useStateFlip();
-  const rows = status === "partial" ? USERS.slice(0, 2) : status === "success" ? USERS : [];
+  const rows = visibleUsers(status);
   const meta = status === "loading" ? "…" : status === "error" ? "—" : String(rows.length);
 
   return (

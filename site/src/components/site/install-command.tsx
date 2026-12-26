@@ -4,9 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const command = "npm i -D stateflip";
+export function InstallCommand({
+  className,
+  command = "npm i -D stateflip",
+}: { className?: string; command?: string }) {
+  return <Command key={command} className={className} command={command} />;
+}
 
-export function InstallCommand({ className }: { className?: string }) {
+function Command({ command, className }: { command: string; className?: string }) {
   const [status, setStatus] = useState("");
   const timeout = useRef<number | undefined>(undefined);
 

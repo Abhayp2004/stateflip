@@ -135,7 +135,7 @@ The overlay lives in a Shadow DOM, so none of these modifiers affect it.
 
 ## Deeper testing (v0.2)
 
-These controls are in the same overlay and are included in share links.
+These controls are in the same overlay and are included in share links. Null and text stress preserve common identifier and asset fields.
 
 | Control                | What it does                                                                                                                                                                                                            |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

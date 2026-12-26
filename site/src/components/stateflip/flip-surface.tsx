@@ -1,9 +1,16 @@
 "use client";
 
-import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
-import type { ReactNode } from "react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { UIState } from "@/lib/stateflip/types";
+
+const preference = "(prefers-reduced-motion: reduce)";
+function subscribe(listener: () => void) {
+  const media = window.matchMedia(preference);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
 
 function StateLayer({ children }: { children: ReactNode }) {
   const present = useIsPresent();
@@ -31,7 +38,9 @@ export function FlipSurface({
   children: ReactNode;
   className?: string;
 }) {
-  const reduce = useReducedMotion();
+  // Start with identical server/client markup, then follow the live OS setting.
+  const reduce = useSyncExternalStore(subscribe,
+    () => window.matchMedia(preference).matches, () => false);
 
   return (
     <div className={cn("grid", className)}>

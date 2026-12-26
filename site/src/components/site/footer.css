@@ -1,0 +1,160 @@
+.site-footer {
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  padding-top: clamp(40px, 5vw, 80px);
+  --scene-height: max(234px, 100vw / 3);
+}
+
+.footer-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  row-gap: clamp(24px, 3vw, 48px);
+}
+.footer-intro .brand-link { font-size: 26px; }
+.footer-intro p {
+  margin-top: 12px;
+  max-width: 30ch;
+  color: var(--fg-muted);
+  font-size: 15px;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.footer-grid nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 10px;
+}
+.footer-grid nav > div { display: flex; flex-direction: column; align-items: start; }
+.footer-grid h2 { color: var(--fg); margin-bottom: 10px; letter-spacing: .1em; }
+.footer-grid nav a, .footer-credits a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  gap: 5px;
+}
+.footer-grid nav a { color: var(--fg-muted); font-size: 14px; }
+.footer-grid nav svg { opacity: .8; }
+.footer-grid a:hover { color: var(--signal-ink); }
+.footer-credits {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+.footer-credits span a { color: var(--fg); }
+.footer-credits > a:last-child { margin-left: auto; gap: 8px; }
+.footer-credits svg { color: var(--signal-ink); }
+
+/* The sky overlaps the credit line. Reserve the artwork's space before it loads. */
+.footer-landscape {
+  position: relative;
+  height: var(--scene-height);
+  margin-top: calc(var(--scene-height) * -.26);
+  overflow: clip;
+  pointer-events: none;
+  content-visibility: auto;
+  view-timeline-name: --footer-scene;
+}
+.footer-ridge {
+  position: absolute;
+  /* Keep the illustration and trail on the same 3:1 plane. */
+  width: calc(3 * var(--scene-height));
+  height: 100%;
+  left: 46%;
+  translate: -46% 0;
+  background: url(/backgrounds/traverse-day.webp) center / 100% 100% no-repeat;
+  mask-image: linear-gradient(transparent, black 38%);
+}
+.dark .footer-ridge { background-image: url(/backgrounds/traverse-night.webp); }
+.footer-ridge .trail {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 35.912%;
+  overflow: visible;
+  opacity: 0;
+}
+.footer-ridge .trail path { stroke-dasharray: 7 140; }
+.footer-ridge .trail path:first-child { filter: blur(9px); }
+.footer-ridge .trail path:last-child { stroke-dasharray: 1 140; --lead: 6; }
+.footer-flock {
+  position: absolute;
+  overflow: visible;
+  left: 39%;
+  top: 43%;
+  width: clamp(38px, 5.6vw, 120px);
+  color: var(--fg);
+  opacity: .75;
+}
+
+/* Short, staggered movements leave the scene still while people read. */
+@media (prefers-reduced-motion: no-preference) {
+  .footer-landscape[data-arrived] .trail { opacity: 1; }
+  .footer-landscape[data-arrived] .trail path {
+    animation: trail-light 3.6s cubic-bezier(.22,.34,.48,.94) .36s both;
+  }
+  .footer-landscape[data-arrived] .footer-flock g {
+    animation: soar 4.6s ease-out forwards;
+  }
+  .footer-landscape[data-arrived] .wing {
+    animation: wingbeat 1.12s ease-in-out 3;
+  }
+  .footer-flock g:nth-child(2) .wing { animation-delay: .48s; }
+  .footer-flock g:nth-child(3) .wing { animation-delay: .22s; }
+  .footer-flock g:nth-child(4) .wing { animation-delay: .78s; }
+}
+@keyframes trail-light {
+  0% { stroke-dashoffset: calc(2 - var(--lead, 0)); opacity: 0; }
+  8%, 64% { opacity: 1; }
+  100% { stroke-dashoffset: calc(-107 - var(--lead, 0)); opacity: 0; stroke-width: 1px; }
+}
+@keyframes soar {
+  55% { translate: 14px -12px; }
+  to { translate: 25px -9px; }
+}
+@keyframes wingbeat {
+  0%, 74%, 100% { transform: rotateX(0deg); }
+  34% { transform: rotateX(122deg); }
+}
+
+/* The view timeline runs only until the bottom edge enters the viewport. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .footer-ridge, .footer-flock {
+      animation: reveal-ridge linear both;
+      animation-timeline: --footer-scene;
+      animation-range: entry 0% entry 100%;
+    }
+    .footer-flock { animation-name: glide; }
+  }
+}
+@keyframes reveal-ridge {
+  from { transform: translateY(-18%); opacity: .35; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes glide {
+  from { transform: translate(-170%, 40%) rotate(-7deg); opacity: 0; }
+  55% { opacity: .65; }
+  to { transform: translate(0, 0); opacity: .75; }
+}
+
+@media (max-width: 767px) {
+  .footer-grid { grid-template-columns: 1fr; }
+  .footer-intro p { font-size: 14px; margin-top: 6px; max-width: 33ch; }
+  .footer-grid nav { padding-top: 4px; gap: 8px; }
+  .footer-grid h2 { margin-bottom: 6px; }
+  .footer-grid nav a { font-size: 13px; min-height: 44px; }
+  .footer-credits { font-size: 12px; gap: 12px; flex-wrap: wrap; }
+  .footer-credits a { min-height: 44px; }
+  .footer-flock { left: 35%; }
+}
+@media (max-width: 359px) {
+  .footer-credits { gap: 0 10px; font-size: 11px; }
+}

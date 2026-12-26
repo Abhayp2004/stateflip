@@ -4,7 +4,7 @@ StateFlip is an open-source React dev-tool npm package. It lets you force UI sta
 
 **Default shortcut:** <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> (configurable).
 
-**Current package version:** 0.2.0
+**Current package version:** 0.3.0
 
 ---
 
@@ -50,6 +50,7 @@ Each registered component can be forced into:
 - **Reset all** clears overrides and modifiers.
 - **Copy share link** — encodes state in the URL; fallback read-only input if clipboard is blocked.
 - **Highlight on hover** — outlines the matching `data-stateflip-id` or `StateBoundary` region.
+- **Workflow sections (v0.3)** — **Scenarios**, **Accessibility**, and **Reactions and coverage** below the global modifiers (same panel, same Shadow DOM).
 
 ---
 
@@ -69,6 +70,8 @@ Each registered component can be forced into:
 ### `data-stateflip-id`
 
 - Add to any element for discovery and hover outline without using the hook.
+- **`StateBoundary`** renders a marker with `display: contents` so layout is unchanged.
+- **Reaction probing and coverage** compare markup inside markers; if a marker only exists in some states (e.g. a loading skeleton), those states can still show **reacts** when the marker appears or disappears.
 
 ---
 
@@ -77,7 +80,9 @@ Each registered component can be forced into:
 - **`localStorage`** key `stateflip:v1` when `persist` is enabled on `StateFlipProvider`.
 - **`?uistate=`** URL parameter — compact base64url encoding of overrides + modifiers.
 - **URL wins** over `localStorage` on load.
-- Share links include **v0.2 modifiers** (network rules, data stress, layout, preferences, locale, CPU, skeleton flag, etc.).
+- Share links include **overrides and all modifiers** (network rules, data stress, layout, preferences, locale, CPU, skeleton flag, etc.).
+- **`syncUrlParam`** updates `?uistate=` only when that param is already present (avoids polluting the address bar on every tweak).
+- **Scenarios (v0.3)** — named presets in `localStorage` key `stateflip:scenarios:v1` (up to **50** entries; same name replaces case-insensitively).
 
 ---
 
@@ -158,19 +163,56 @@ _Note:_ CSS `@media (prefers-color-scheme: dark)` in your stylesheet still follo
 
 ## Workflow and accessibility (v0.3)
 
-All of this lives in the same overlay panel.
+Development-time workflow tools in the overlay: accessibility while states are forced, which components actually respond, saved combinations, and test snippets. Reports reset when **`routeKey`** changes (built into the Next.js and React Router provider wrappers).
 
-| Feature                 | What it does                                                                                                                                                                                                                                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Accessibility check** | Runs [axe-core](https://github.com/dequelabs/axe-core) (rule-based, no AI) with your current states forced: contrast, missing labels and names, plus focus-order and keyboard-trap checks. Hover an issue to outline the element. Install `axe-core` as a dev dependency; it loads only when you click the button. |
-| **Reaction outlines**   | Pick a state and StateFlip forces it on each component in turn. Green outline: the markup changed. Red dashed: the component ignores it.                                                                                                                                                                           |
-| **Coverage report**     | A table of which components handle `empty` and `error`, with gaps listed and a copy-as-Markdown button. Components need a `data-stateflip-id` element; `StateBoundary` adds one.                                                                                                                                   |
-| **Scenarios**           | Save "RTL + empty + slow network" under a name and replay it with one click. Stored in `localStorage`.                                                                                                                                                                                                             |
-| **Test export**         | Copy a scenario as a Playwright test, a Cypress test, or a Storybook story.                                                                                                                                                                                                                                        |
+### Accessibility check
 
-The keyboard checks move focus briefly while they run, and reaction probing flips states for about a second, so run them on a dev page, not mid-edit.
+- Runs only when you click **Run accessibility check** — [axe-core](https://github.com/dequelabs/axe-core) is an **optional peer dependency** and loads via dynamic `import()` (not shipped inside the package).
+- Scans the live DOM with current **overrides and modifiers** applied; overlay host (`stateflip-root`) and `[data-stateflip-ignore]` nodes are excluded from axe.
+- **Axe rules (subset):** color contrast; labels and accessible names (buttons, links, images, inputs, selects, ARIA fields/dialogs); scrollable regions; nested interactive controls.
+- **Custom heuristics (no axe):**
+  - **Focus order** — positive `tabindex`; focus moving upward in the tab order; explicit tabindex overriding natural order.
+  - **Keyboard traps** — Tab / Shift+Tab `preventDefault` outside dialogs; open dialogs with no focusable content; focus pulled back when moving to the next control.
+- Issues show **kind**, **impact**, message, and selector; hover or focus an issue to **highlight** that element on the page.
+- If `axe-core` is missing, the panel shows an install hint instead of failing silently.
 
-### Plugins
+### Reaction outlines
+
+- Choose a state (Loading, Empty, Error, Partial) and click **Show outlines**.
+- For each registered component, StateFlip temporarily forces that state **alone** (others cleared), waits for render, then compares **innerHTML** of every `[data-stateflip-id="…"]` node vs the natural (Real) markup.
+- **Green solid outline + tag** — markup changed (**reacts**).
+- **Red dashed outline** — same markup (**ignores**).
+- Outlines are **fixed-position** overlays that update on scroll and resize; **Clear outlines** removes them.
+- Your forced states are **restored** after probing.
+
+### Coverage report
+
+- **Run coverage report** probes **all offered states** on **all components** (sequential; progress in the status line).
+- Table per component: Loading, Empty, Error, Partial — ✓ reacts, ✗ ignores, ? not measured, – not offered.
+- **Gaps:** components that **offer** `empty` or `error` but **ignore** them (required states for data UIs).
+- **Not measured:** labels of components with **no** `data-stateflip-id` on screen in any probed state.
+- **Copy report** — Markdown table plus gap list, suitable for PRs or issues.
+
+### Scenarios
+
+- **Save current** stores today’s overrides + modifiers under a name (max **80** chars); blank name uses an auto suggestion (e.g. `RTL + empty + slow network`: modifiers first, then overrides, then network / stress / viewport / zoom / preferences / locale / CPU).
+- **Replay** calls `hydrate` with the saved snapshot (instant full restore).
+- **Delete** per scenario; list capped at **50**.
+- Export buttons work for the **current** panel state or any **saved** scenario.
+
+### Test export (snippets)
+
+| Target         | Output                                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Playwright** | `test(...)` with `page.goto` to **path + `?uistate=`** (relative to `baseURL`); visibility on `[data-stateflip-id]`; screenshot assertion. |
+| **Cypress**    | `cy.visit` with the same relative URL; visibility on the marker’s **first child** (marker uses `display: contents`); `cy.screenshot`.      |
+| **Storybook**  | CSF3 `StoryObj` with `parameters.stateflip` — `overrides` plus **modifier diff** vs defaults.                                              |
+
+Snippets assume a dev server where `<StateFlipProvider>` (or Storybook `withStateFlip`) is enabled.
+
+_Run accessibility and coverage on a dev page: keyboard checks move focus briefly; probing cycles states for ~1s per component._
+
+### Framework plugins
 
 ```ts
 // vite.config.ts: strips StateFlip from production builds
@@ -208,7 +250,15 @@ export const Arabic = scenarioStory('RTL + empty', {
 });
 ```
 
-New provider props: `routeKey` (clear reports when it changes) and `overlay={false}` (run without the panel).
+| Entry                        | Role                                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`stateflip/vite`**         | `stateflip()` plugin — aliases `stateflip` → `stateflip/noop` on **`vite build`** with `mode: 'production'` (override with `{ strip: true/false }`).    |
+| **`stateflip/next`**         | `withStateFlip(config)` — same alias for **webpack** and **Turbopack** during `next build` / `next start`; **`next dev` unchanged**.                    |
+| **`stateflip/next-app`**     | `StateFlipProvider` wired with **`usePathname()`** as `routeKey`.                                                                                       |
+| **`stateflip/react-router`** | `StateFlipProvider` with **`useLocation().pathname`** as `routeKey`.                                                                                    |
+| **`stateflip/storybook`**    | `withStateFlip` decorator, `stateStory`, `stateStories`, `scenarioStory`; uses `ActiveProvider` with `persist={false}` so static Storybook builds work. |
+
+New provider props: **`routeKey`** (clears a11y / reaction / coverage reports on change) and **`overlay={false}`** (modifiers + store without the panel).
 
 ## `StateFlipProvider` options
 
@@ -238,12 +288,12 @@ In production, or when `enabled={false}`, children render with **no overlay** an
 
 ## Tooling in this repo
 
-| Item           | What it is                                                                         |
-| -------------- | ---------------------------------------------------------------------------------- |
-| **Playground** | Vite “Team dashboard” with mock API, `Ctrl+Shift+U`, stress-friendly sample UI.    |
-| **Vitest**     | Unit/integration tests (store, persistence, modifiers, overlay, prod bundle, SSR). |
-| **CI**         | Lint, typecheck, test, build, prod check, size budget on Node 20/22.               |
-| **Changesets** | Versioning and changelog workflow.                                                 |
+| Item           | What it is                                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| **Playground** | Vite “Team dashboard” with mock API, `Ctrl+Shift+U`, stress-friendly sample UI.                       |
+| **Vitest**     | Unit/integration tests (store, persistence, modifiers, overlay, workflow, plugins, prod bundle, SSR). |
+| **CI**         | Lint, typecheck, test, build, prod check, size budget on Node 20/22.                                  |
+| **Changesets** | Versioning and changelog workflow.                                                                    |
 
 ---
 
@@ -255,6 +305,10 @@ In production, or when `enabled={false}`, children render with **no overlay** an
 
 **Production entry:** `stateflip/noop`
 
+**Workflow / framework (v0.3):** `stateflip/vite`, `stateflip/next`, `stateflip/next-app`, `stateflip/react-router`, `stateflip/storybook`
+
+**Optional peer dependencies:** `axe-core` (accessibility check), `next`, `react-router` (wrappers only)
+
 ---
 
 ## Known limitations
@@ -264,12 +318,15 @@ In production, or when `enabled={false}`, children render with **no overlay** an
 - Long text / German text target **text nodes**, not `placeholder` or `aria-label`.
 - CPU throttle is a **hint**, not browser DevTools throttling.
 - Dark mode toggle does not rewrite every CSS `@media` block in your app.
+- Accessibility checks need **`axe-core`** installed; they reflect the rendered DOM only (not a substitute for manual testing).
+- Reaction / coverage compare **HTML**, not computed styles or canvas — CSS-only or headless changes look like **ignores**.
+- Components without a visible `data-stateflip-id` in a given state may show **not measured** for that state even when they handle it elsewhere in the tree.
 
 ---
 
-## Roadmap (not yet shipped)
+## Roadmap
 
-- **v0.3 (shipped):** accessibility checks, coverage, scenarios, test export, framework plugins.
+- **v0.3 (shipped):** axe-core checks, reaction outlines, empty/error coverage, scenarios, Playwright/Cypress/Storybook export, Vite/Next/React Router/Storybook plugins.
 - **Planned:** missing-image stress, Remix plugin.
 
 For install, quick start, and comparison with Storybook / MSW, see [README.md](./README.md).
