@@ -55,3 +55,29 @@ export interface Scenario {
   createdAt: number;
   state: PersistedState;
 }
+
+export type PresetId = 'rtl' | 'fontScale' | 'viewport' | 'longText' | 'darkMode';
+
+export interface SweepFinding {
+  kind: 'overflow' | 'contrast';
+  /** CSS-ish path to the element, for pointing at it on the page. */
+  selector: string;
+  message: string;
+}
+
+export interface SweepCell {
+  componentId: string;
+  state: ForcedState;
+  preset: PresetId;
+  findings: SweepFinding[];
+}
+
+export interface SweepReport {
+  ranAt: number;
+  presets: readonly PresetId[];
+  cells: SweepCell[];
+  /** Labels of components with no `data-stateflip-id` on screen in any state. */
+  unmeasured: string[];
+  /** True when the run was cancelled; `cells` is then partial. */
+  cancelled?: boolean;
+}

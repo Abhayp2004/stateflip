@@ -1,6 +1,13 @@
+import { act, render } from '@testing-library/react';
+import { useContext } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { StateBoundary, StateFlipProvider, useUIState } from '../src';
+import { StoreContext } from '../src/react/context';
+import type { StateFlipStore } from '../src/core/store';
+import { DEFAULT_MODIFIERS } from '../src/core/types';
 import { clippedElements } from '../src/modifiers/layout';
 import { runAxeRules } from '../src/workflow/a11y';
+import { runSweep, SWEEP_PRESETS } from '../src/workflow/sweep';
 
 // `cleanup()` in tests/setup.ts only unmounts Testing Library trees; elements appended
 // to document.body by hand survive between `it` blocks and would leak into later tests.
@@ -86,5 +93,138 @@ describe('runAxeRules', () => {
     const result = await runAxeRules(['not-a-real-rule']);
     expect(result.violations).toEqual([]);
     expect(result.error).toBeTruthy();
+  });
+});
+
+let store: StateFlipStore | null = null;
+function Grab() {
+  store = useContext(StoreContext);
+  return null;
+}
+
+/** Clips only while `empty` is forced, so one cell fails and the others do not. */
+function Clipper() {
+  const { data } = useUIState('Clipper', { data: [1, 2] as number[] });
+  const empty = Array.isArray(data) && data.length === 0;
+  return (
+    <div data-stateflip-id="Clipper">
+      {empty ? <span ref={stub} style={{ overflowX: 'hidden' }}>x</span> : <span>ok</span>}
+    </div>
+  );
+}
+
+function stub(el: HTMLElement | null) {
+  if (!el) return;
+  Object.defineProperty(el, 'scrollWidth', { value: 200, configurable: true });
+  Object.defineProperty(el, 'clientWidth', { value: 100, configurable: true });
+}
+
+function Fixture() {
+  return (
+    <StateFlipProvider persist={false} overlay={false}>
+      <Grab />
+      <Clipper />
+      <StateBoundary id="Boundary" empty={<p>empty</p>}>
+        <p>content</p>
+      </StateBoundary>
+      <Unmarked />
+    </StateFlipProvider>
+  );
+}
+
+function Unmarked() {
+  useUIState('NoMarker', { data: [1] }, { label: 'No marker' });
+  return <p>nothing marked</p>;
+}
+
+describe('runSweep', () => {
+  it('flags the cell whose combination clips, and leaves the others clean', async () => {
+    render(<Fixture />);
+    const report = await runSweep(store!, { settle: 1, componentIds: ['Clipper'] });
+
+    const failing = report.cells.filter((c) => c.findings.length > 0);
+    expect(failing.length).toBeGreaterThan(0);
+    expect(failing.every((c) => c.state === 'empty')).toBe(true);
+    expect(failing[0]!.findings[0]!.kind).toBe('overflow');
+    expect(failing[0]!.findings[0]!.selector).toContain('Clipper');
+  });
+
+  it('runs every state x preset combination the component offers', async () => {
+    render(<Fixture />);
+    const report = await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
+    // StateBoundary offers only `empty`, so: 1 state x 5 presets.
+    expect(report.cells).toHaveLength(SWEEP_PRESETS.length);
+    expect(new Set(report.cells.map((c) => c.preset)).size).toBe(SWEEP_PRESETS.length);
+  });
+
+  it('restores the exact state the user had before the run', async () => {
+    render(<Fixture />);
+    act(() => {
+      store!.setOverride('Clipper', 'error');
+      store!.setModifier('fontScale', 1.25);
+    });
+    await runSweep(store!, { settle: 1 });
+    const after = store!.getPersistedState();
+    expect(after.overrides).toEqual({ Clipper: 'error' });
+    expect(after.modifiers.fontScale).toBe(1.25);
+    expect(after.modifiers.rtl).toBe(false);
+    expect(after.modifiers.darkMode).toBe(false);
+  });
+
+  it('never lets one preset leak into the next cell', async () => {
+    render(<Fixture />);
+    const seen: boolean[] = [];
+    await runSweep(store!, {
+      settle: 1,
+      componentIds: ['Boundary'],
+      onProgress: () => seen.push(store!.getPersistedState().modifiers.rtl),
+    });
+    // Exactly one cell (the RTL preset) may have rtl on.
+    expect(seen.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('reports a cancelled run with partial cells and a restored store', async () => {
+    render(<Fixture />);
+    const controller = new AbortController();
+    const report = await runSweep(store!, {
+      settle: 1,
+      signal: controller.signal,
+      onProgress: (done) => {
+        if (done === 2) controller.abort();
+      },
+    });
+    expect(report.cancelled).toBe(true);
+    expect(report.cells.length).toBeGreaterThan(0);
+    expect(store!.getPersistedState().modifiers).toEqual(DEFAULT_MODIFIERS);
+  });
+
+  it('lists components with no data-stateflip-id as unmeasured', async () => {
+    render(<Fixture />);
+    const report = await runSweep(store!, { settle: 1 });
+    expect(report.unmeasured).toContain('No marker');
+    expect(report.unmeasured).not.toContain('Boundary');
+  });
+
+  it('restores state even when a detector throws', async () => {
+    render(<Fixture />);
+    await expect(
+      runSweep(store!, {
+        settle: 1,
+        componentIds: ['Boundary'],
+        onProgress: () => {
+          throw new Error('boom');
+        },
+      }),
+    ).rejects.toThrow('boom');
+    expect(store!.getPersistedState().modifiers).toEqual(DEFAULT_MODIFIERS);
+  });
+
+  it('restores page text exactly after cycling the long-text preset', async () => {
+    render(<Fixture />);
+    const before = document.body.textContent;
+    // Two full sweeps, so the text modifier is applied and cleaned up repeatedly.
+    await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
+    await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
+    expect(document.body.textContent).toBe(before);
   });
 });
