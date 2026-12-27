@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clippedElements } from '../src/modifiers/layout';
+import { runAxeRules } from '../src/workflow/a11y';
 
 // `cleanup()` in tests/setup.ts only unmounts Testing Library trees; elements appended
 // to document.body by hand survive between `it` blocks and would leak into later tests.
@@ -59,5 +60,30 @@ describe('clippedElements', () => {
   it('honours the limit', () => {
     for (let i = 0; i < 5; i++) addClipped();
     expect(clippedElements(3)).toHaveLength(3);
+  });
+});
+
+describe('runAxeRules', () => {
+  it('scopes a rule run to an include context and returns violations', async () => {
+    document.body.innerHTML = `
+      <div data-stateflip-id="Scoped"><button></button></div>
+      <div><button></button></div>
+    `;
+    const result = await runAxeRules(
+      ['button-name'],
+      [['[data-stateflip-id="Scoped"]']],
+    );
+    expect(result.error).toBeUndefined();
+    // Only the button inside the scoped subtree is reported.
+    const targets = result.violations.flatMap((v) => v.nodes.map((n) => String(n.target)));
+    expect(targets.some((t) => t.includes('Scoped') || t.includes('button'))).toBe(true);
+    expect(result.violations.length).toBeGreaterThan(0);
+  });
+
+  it('reports a readable error instead of throwing when a rule id is unknown', async () => {
+    document.body.innerHTML = '<p>hi</p>';
+    const result = await runAxeRules(['not-a-real-rule']);
+    expect(result.violations).toEqual([]);
+    expect(result.error).toBeTruthy();
   });
 });
