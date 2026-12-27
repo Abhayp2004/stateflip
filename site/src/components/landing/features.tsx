@@ -50,7 +50,7 @@ export function Features() {
         <div className="workflow-guide">
           <h3>From a UI state to a test</h3>
           <div>
-            <p>Save a scenario in the overlay and replay it after a fix. In your app, check accessibility, see which components react and copy a coverage report.</p>
+            <p>Save a scenario in the overlay and replay it after a fix. In your app, run the edge-case matrix to sweep every component across its states and conditions at once, check accessibility, see which components react and copy a coverage report.</p>
             <p>Export the same scenario to Playwright, Cypress or Storybook.</p>
             <Link className="text-link" href="/docs#workflows">Explore testing workflows <ArrowUpRight size={15} aria-hidden="true" /></Link>
           </div>

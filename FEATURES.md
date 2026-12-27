@@ -212,6 +212,13 @@ Snippets assume a dev server where `<StateFlipProvider>` (or Storybook `withStat
 
 _Run accessibility and coverage on a dev page: keyboard checks move focus briefly; probing cycles states for ~1s per component._
 
+### Edge-case matrix
+
+- **One sweep per component:** forces each registered component into every state it offers, across five preset conditions (RTL, 150% font, mobile, long text, dark mode).
+- **Layout clipping detected on all cells;** dark mode cells also run axe's `color-contrast` check; high contrast is excluded (CSS `filter` blocks axe).
+- **Click a cell** to apply that combination to the live page; **copy the matrix as Markdown** (each failing cell includes a reproduce link).
+- **Needs measurement marker:** components require a visible `data-stateflip-id` element (StateBoundary adds one). Unmarked components show as "not measured" rather than clean.
+
 ### Framework plugins
 
 ```ts
@@ -327,6 +334,7 @@ In production, or when `enabled={false}`, children render with **no overlay** an
 ## Roadmap
 
 - **v0.3 (shipped):** axe-core checks, reaction outlines, empty/error coverage, scenarios, Playwright/Cypress/Storybook export, Vite/Next/React Router/Storybook plugins.
-- **Planned:** missing-image stress, Remix plugin.
+- **v0.4 (shipped):** edge-case matrix — states × conditions sweep with per-cell layout and contrast checks.
+- **Planned:** headless matrix run for CI, missing-image stress, Remix plugin.
 
 For install, quick start, and comparison with Storybook / MSW, see [README.md](./README.md).

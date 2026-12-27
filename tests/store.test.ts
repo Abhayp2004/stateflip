@@ -96,4 +96,28 @@ describe('store', () => {
     expect(store.getOverride('A')).toBe('partial');
     expect(store.getSnapshot().modifiers.longText).toBe(true);
   });
+
+  it('keeps notifying later listeners when an earlier one throws', () => {
+    // The thrown error is re-queued with setTimeout; fake timers hold it so it does
+    // not surface as an unhandled error after the test finishes.
+    vi.useFakeTimers();
+    try {
+      const store = createStore();
+      const bad = vi.fn(() => {
+        throw new Error('bad subscriber');
+      });
+      const good = vi.fn();
+      store.subscribe(bad);
+      store.subscribe(good);
+
+      expect(() => store.setModifier('rtl', true)).not.toThrow();
+      expect(bad).toHaveBeenCalledTimes(1);
+      expect(good).toHaveBeenCalledTimes(1);
+      // The store still applied the change despite the throw.
+      expect(store.getSnapshot().modifiers.rtl).toBe(true);
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
+  });
 });

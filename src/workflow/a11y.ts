@@ -211,17 +211,25 @@ export function describeForced(state: PersistedState): string {
   return forced.length > 0 ? forced.join(', ') : 'no forced component state';
 }
 
-interface AxeNode {
+export interface AxeNode {
   target: unknown[];
   failureSummary?: string;
   any?: { message?: string }[];
 }
-interface AxeViolation {
+
+export interface AxeViolation {
   id: string;
   impact?: string | null;
   help: string;
   nodes: AxeNode[];
 }
+
+export interface AxeRunResult {
+  violations: AxeViolation[];
+  /** Set when axe could not run: not installed, or it threw. */
+  error?: string;
+}
+
 interface AxeModule {
   run(context: unknown, options: unknown): Promise<{ violations: AxeViolation[] }>;
 }
@@ -234,6 +242,36 @@ async function loadAxe(): Promise<AxeModule | null> {
     return mod.default ?? mod;
   } catch {
     return null;
+  }
+}
+
+const AXE_MISSING = 'axe-core is not installed. Run: npm install --save-dev axe-core';
+
+/**
+ * Runs specific axe rules, optionally scoped to subtrees. Never throws:
+ * a missing or failing axe becomes `error` on the result.
+ */
+export async function runAxeRules(
+  rules: readonly string[],
+  include?: string[][],
+): Promise<AxeRunResult> {
+  const axe = await loadAxe();
+  if (!axe) return { violations: [], error: AXE_MISSING };
+  const context: Record<string, unknown> = {
+    exclude: [['stateflip-root'], ['[data-stateflip-ignore]']],
+  };
+  if (include) context.include = include;
+  try {
+    const results = await axe.run(context, {
+      runOnly: { type: 'rule', values: [...rules] },
+      resultTypes: ['violations'],
+    });
+    return { violations: results.violations };
+  } catch (error) {
+    return {
+      violations: [],
+      error: error instanceof Error ? error.message : 'axe-core failed to run.',
+    };
   }
 }
 
@@ -252,37 +290,19 @@ export async function runA11yCheck(state: PersistedState): Promise<A11yReport> {
   const base = { ranAt: Date.now(), context };
   const issues: A11yIssue[] = [];
 
-  const axe = await loadAxe();
-  if (!axe) {
-    return {
-      ...base,
-      issues,
-      error: 'axe-core is not installed. Run: npm install --save-dev axe-core',
-    };
-  }
+  const { violations, error } = await runAxeRules(AXE_RULES);
+  if (error) return { ...base, issues, error };
 
-  try {
-    const results = await axe.run(
-      { exclude: [['stateflip-root'], ['[data-stateflip-ignore]']] },
-      { runOnly: { type: 'rule', values: AXE_RULES }, resultTypes: ['violations'] },
-    );
-    for (const violation of results.violations) {
-      for (const node of violation.nodes.slice(0, MAX_PER_RULE)) {
-        issues.push({
-          rule: violation.id,
-          kind: KIND_BY_RULE[violation.id] ?? 'other',
-          impact: impactOf(violation.impact),
-          message: node.any?.[0]?.message ?? violation.help,
-          selector: node.target.map(String).join(' '),
-        });
-      }
+  for (const violation of violations) {
+    for (const node of violation.nodes.slice(0, MAX_PER_RULE)) {
+      issues.push({
+        rule: violation.id,
+        kind: KIND_BY_RULE[violation.id] ?? 'other',
+        impact: impactOf(violation.impact),
+        message: node.any?.[0]?.message ?? violation.help,
+        selector: node.target.map(String).join(' '),
+      });
     }
-  } catch (error) {
-    return {
-      ...base,
-      issues,
-      error: error instanceof Error ? error.message : 'axe-core failed to run.',
-    };
   }
 
   issues.push(...checkFocusOrder(), ...checkKeyboardTraps());

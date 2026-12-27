@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { isEmptyState } from '../core/persistence';
 import type { StateFlipStore } from '../core/store';
 import { FORCED_STATES, type ForcedState, type PersistedState } from '../core/types';
@@ -13,7 +13,14 @@ import {
   suggestScenarioName,
 } from '../workflow/scenarios';
 import { snippetFor, type SnippetTarget } from '../workflow/snippets';
-import type { A11yKind, Reaction, Scenario } from '../workflow/types';
+import {
+  cellShareUrl,
+  presetModifiers,
+  runSweep,
+  sweepMarkdown,
+  SWEEP_PRESETS,
+} from '../workflow/sweep';
+import type { A11yKind, PresetId, Reaction, Scenario, SweepCell, SweepReport } from '../workflow/types';
 import { copyText } from './clipboard';
 import { findSelectorBox, type Box } from './highlight';
 
@@ -44,7 +51,7 @@ const REACTION_MARK: Record<Reaction, { mark: string; label: string }> = {
   unknown: { mark: '?', label: 'not measured' },
 };
 
-type Busy = 'a11y' | 'probe' | 'coverage' | null;
+type Busy = 'a11y' | 'probe' | 'coverage' | 'sweep' | null;
 
 export function WorkflowControls({
   store,
@@ -125,6 +132,49 @@ export function WorkflowControls({
     }
   };
 
+  const [presets, setPresets] = useState<PresetId[]>(() =>
+    SWEEP_PRESETS.map((preset) => preset.id),
+  );
+  const [progress, setProgress] = useState('');
+  const abort = useRef<AbortController | null>(null);
+
+  const runMatrix = async () => {
+    setBusy('sweep');
+    const controller = new AbortController();
+    abort.current = controller;
+    try {
+      const report = await runSweep(store, {
+        presets,
+        signal: controller.signal,
+        onProgress: (done, total) => setProgress(`Checked ${done} of ${total}`),
+      });
+      // A sweep can run for a minute. If the page navigated meanwhile, the swept
+      // components are gone and their cells would be dead links, so drop the report.
+      const mounted = new Set(store.getSnapshot().components.map((entry) => entry.id));
+      const stillHere = report.cells.some((cell) => mounted.has(cell.componentId));
+      if (report.cells.length > 0 && !stillHere) {
+        setStatus('Sweep discarded: those components are no longer on the page');
+        return;
+      }
+      setReport('sweep', report);
+      setStatus(report.cancelled ? 'Sweep cancelled' : 'Matrix ready');
+    } finally {
+      abort.current = null;
+      setProgress('');
+      setBusy(null);
+    }
+  };
+
+  const applyCell = (cell: SweepCell) => {
+    const preset = SWEEP_PRESETS.find((item) => item.id === cell.preset);
+    if (!preset) return;
+    store.hydrate({
+      overrides: { [cell.componentId]: cell.state },
+      modifiers: presetModifiers(preset),
+    });
+    setStatus(`Applied ${cell.componentId} · ${cell.state} · ${preset.label}`);
+  };
+
   const adHoc: Scenario = {
     id: 'current',
     name: name.trim() || suggested,
@@ -133,6 +183,7 @@ export function WorkflowControls({
   };
   const a11y = reports.a11y;
   const coverage = reports.coverage;
+  const sweep = reports.sweep;
 
   return (
     <>
@@ -409,6 +460,56 @@ export function WorkflowControls({
         )}
       </section>
 
+      <section className="section" aria-labelledby={`${uid}-matrix`}>
+        <h2 className="section-title" id={`${uid}-matrix`}>
+          <span>Edge-case matrix</span>
+        </h2>
+        <p className="hint">
+          Forces every state on every component under each condition below, and reports
+          clipped layout. Dark mode also runs an axe contrast check. Choose a cell to
+          apply that combination to the page.
+        </p>
+        <div className="presets">
+          {SWEEP_PRESETS.map((preset) => (
+            <label key={preset.id}>
+              <input
+                type="checkbox"
+                checked={presets.includes(preset.id)}
+                onChange={(event) =>
+                  setPresets((current) =>
+                    event.target.checked
+                      ? [...current, preset.id]
+                      : current.filter((id) => id !== preset.id),
+                  )
+                }
+              />
+              {preset.label}
+            </label>
+          ))}
+        </div>
+        <div className="actions">
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            disabled={busy !== null || presets.length === 0}
+            onClick={runMatrix}
+          >
+            {busy === 'sweep' ? 'Sweeping…' : 'Run sweep'}
+          </button>
+          {busy === 'sweep' && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => abort.current?.abort()}
+            >
+              Cancel
+            </button>
+          )}
+          {progress && <span className="hint">{progress}</span>}
+        </div>
+        {sweep && <Matrix report={sweep} onApply={applyCell} onCopy={copy} />}
+      </section>
+
       <p className="status" aria-live="polite">
         {status}
       </p>
@@ -435,6 +536,107 @@ export function WorkflowControls({
           </button>
         </div>
       )}
+    </>
+  );
+}
+
+function Matrix({
+  report,
+  onApply,
+  onCopy,
+}: {
+  report: SweepReport;
+  onApply: (cell: SweepCell) => void;
+  onCopy: (label: string, text: string) => void;
+}) {
+  const presets = SWEEP_PRESETS.filter((preset) => report.presets.includes(preset.id));
+  const byComponent = new Map<string, SweepCell[]>();
+  for (const cell of report.cells) {
+    const group = byComponent.get(cell.componentId) ?? [];
+    group.push(cell);
+    byComponent.set(cell.componentId, group);
+  }
+
+  return (
+    <>
+      <table className="matrix">
+        <thead>
+          <tr>
+            <th scope="col">State</th>
+            {presets.map((preset) => (
+              <th scope="col" key={preset.id} title={preset.label}>
+                {preset.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {Array.from(byComponent, ([id, cells]) => {
+          const states = [...new Set(cells.map((cell) => cell.state))];
+          return (
+            <tbody key={id}>
+              <tr className="matrix-group">
+                <th scope="rowgroup" colSpan={presets.length + 1}>
+                  {id}
+                </th>
+              </tr>
+              {states.map((state) => (
+                <tr key={state}>
+                  <th scope="row">{STATE_LABELS[state]}</th>
+                  {presets.map((preset) => {
+                    const cell = cells.find(
+                      (item) => item.state === state && item.preset === preset.id,
+                    );
+                    if (!cell) return <td key={preset.id}>–</td>;
+                    const count = cell.findings.length;
+                    return (
+                      <td key={preset.id} data-problems={count > 0}>
+                        <button
+                          type="button"
+                          aria-label={`${id}, ${state}, ${preset.label}: ${
+                            count === 0
+                              ? 'no problems'
+                              : `${count} ${count === 1 ? 'problem' : 'problems'}`
+                          }. Apply to the page.`}
+                          onClick={() => onApply(cell)}
+                        >
+                          {count === 0 ? '·' : `⚠${count}`}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          );
+        })}
+      </table>
+      {report.unmeasured.length > 0 && (
+        <p className="hint">
+          Not measured, no <code>data-stateflip-id</code>: {report.unmeasured.join(', ')}
+        </p>
+      )}
+      <div className="actions">
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() =>
+            onCopy('Edge-case matrix', sweepMarkdown(report, window.location.href))
+          }
+        >
+          Copy report
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={report.cells.every((cell) => cell.findings.length === 0)}
+          onClick={() => {
+            const first = report.cells.find((cell) => cell.findings.length > 0);
+            if (first) onCopy('Share link', cellShareUrl(first, window.location.href));
+          }}
+        >
+          Copy first failure link
+        </button>
+      </div>
     </>
   );
 }

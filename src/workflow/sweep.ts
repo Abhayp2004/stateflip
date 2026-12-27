@@ -1,0 +1,232 @@
+import type { StateFlipStore } from '../core/store';
+import {
+  DEFAULT_MODIFIERS,
+  FORCED_STATES,
+  type ForcedState,
+  type Modifiers,
+  type PersistedState,
+} from '../core/types';
+import { buildShareUrl } from '../core/persistence';
+import { clippedElements } from '../modifiers/layout';
+import { runAxeRules, selectorOf } from './a11y';
+import type { PresetId, SweepCell, SweepFinding, SweepReport } from './types';
+
+export interface SweepPreset {
+  id: PresetId;
+  label: string;
+  /** Applied on top of the defaults, so presets never compound. */
+  modifiers: Partial<Modifiers>;
+  /** Extra settle time for presets that rewrite the DOM after paint. */
+  settle?: number;
+  /** Run the axe contrast rule on these cells. */
+  color?: boolean;
+}
+
+/**
+ * The condition columns. High contrast is deliberately absent: it is a CSS
+ * `filter`, which axe cannot see through, so contrast results there would be wrong.
+ */
+export const SWEEP_PRESETS: readonly SweepPreset[] = [
+  { id: 'rtl', label: 'RTL', modifiers: { rtl: true } },
+  { id: 'fontScale', label: '150% font', modifiers: { fontScale: 1.5 } },
+  { id: 'viewport', label: 'Mobile', modifiers: { viewport: 'mobile' } },
+  // Text padding lands through a MutationObserver, so it needs longer to settle.
+  { id: 'longText', label: 'Long text', modifiers: { longText: true }, settle: 150 },
+  { id: 'darkMode', label: 'Dark mode', modifiers: { darkMode: true }, color: true },
+];
+
+const DEFAULT_SETTLE = 60;
+const MAX_CLIPPED = 50;
+
+export interface SweepOptions {
+  /** Columns to run. Default: every preset. */
+  presets?: readonly PresetId[];
+  /** Components to sweep. Default: every mounted component. */
+  componentIds?: readonly string[];
+  /** Milliseconds to let React re-render after each change. Default 60. */
+  settle?: number;
+  onProgress?: (done: number, total: number) => void;
+  signal?: AbortSignal;
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function escapeAttr(value: string): string {
+  return value.replace(/["\\]/g, '\\$&');
+}
+
+function markerSelector(id: string): string {
+  return `[data-stateflip-id="${escapeAttr(id)}"]`;
+}
+
+/** A full modifier set for a preset: defaults plus its patch. */
+export function presetModifiers(preset: SweepPreset): Modifiers {
+  return { ...DEFAULT_MODIFIERS, ...preset.modifiers };
+}
+
+/** Clipped elements inside the component's marked subtree. */
+export function clippedIn(id: string): SweepFinding[] {
+  // Scope the scan to the marker: a document-wide scan would spend the whole
+  // MAX_CLIPPED guard on scrollable containers elsewhere on the page and report
+  // the component as clean. `querySelectorAll` on an element matches only its
+  // descendants, so no post-hoc subtree filter is needed.
+  const root = document.querySelector(markerSelector(id));
+  if (!root) return [];
+  return clippedElements(MAX_CLIPPED, root).map((el) => ({
+    kind: 'overflow' as const,
+    selector: selectorOf(el),
+    message: 'Content is clipped by an overflow rule.',
+  }));
+}
+
+/** Contrast violations inside the component's marked subtree. */
+export async function contrastIn(id: string): Promise<SweepFinding[]> {
+  if (!document.querySelector(markerSelector(id))) return [];
+  const { violations, error } = await runAxeRules(['color-contrast'], [[markerSelector(id)]]);
+  if (error) {
+    return [{ kind: 'contrast', selector: markerSelector(id), message: error }];
+  }
+  return violations.flatMap((violation) =>
+    violation.nodes.map((node) => ({
+      kind: 'contrast' as const,
+      selector: node.target.map(String).join(' '),
+      message: node.any?.[0]?.message ?? violation.help,
+    })),
+  );
+}
+
+/**
+ * Forces each state on each component under each condition preset and records what
+ * broke. The user's own overrides and modifiers are restored afterwards, including
+ * when the run is cancelled or a detector throws.
+ *
+ * Components need a `data-stateflip-id` element (StateBoundary adds one) to be measured.
+ */
+export async function runSweep(
+  store: StateFlipStore,
+  options: SweepOptions = {},
+): Promise<SweepReport> {
+  const chosen = options.presets
+    ? SWEEP_PRESETS.filter((preset) => options.presets!.includes(preset.id))
+    : SWEEP_PRESETS;
+  const settle = options.settle ?? DEFAULT_SETTLE;
+  const components = store
+    .getSnapshot()
+    .components.filter(
+      (entry) => !options.componentIds || options.componentIds.includes(entry.id),
+    );
+  const saved = store.getPersistedState();
+
+  const cells: SweepCell[] = [];
+  const unmeasured: string[] = [];
+  let cancelled = false;
+  let done = 0;
+  const statesFor = (states: readonly string[]): ForcedState[] =>
+    FORCED_STATES.filter((state) => states.includes(state));
+  const total = components.reduce(
+    (sum, entry) => sum + statesFor(entry.states).length * chosen.length,
+    0,
+  );
+
+  try {
+    outer: for (const entry of components) {
+      const states = statesFor(entry.states);
+      let measured = false;
+      for (const state of states) {
+        for (const preset of chosen) {
+          if (options.signal?.aborted) {
+            cancelled = true;
+            break outer;
+          }
+          store.hydrate({
+            overrides: { [entry.id]: state },
+            modifiers: presetModifiers(preset),
+          });
+          await wait(preset.settle ?? settle);
+          if (document.querySelector(markerSelector(entry.id))) measured = true;
+          const findings = clippedIn(entry.id);
+          if (preset.color) findings.push(...(await contrastIn(entry.id)));
+          cells.push({ componentId: entry.id, state, preset: preset.id, findings });
+          options.onProgress?.(++done, total);
+        }
+      }
+      if (!measured && states.length > 0) unmeasured.push(entry.label);
+    }
+  } finally {
+    store.hydrate(saved);
+  }
+
+  const report: SweepReport = {
+    ranAt: Date.now(),
+    presets: chosen.map((preset) => preset.id),
+    cells,
+    unmeasured,
+  };
+  if (cancelled) report.cancelled = true;
+  return report;
+}
+
+/** A share link that reproduces one cell's exact combination. */
+export function cellShareUrl(cell: SweepCell, href: string): string {
+  const preset = SWEEP_PRESETS.find((item) => item.id === cell.preset);
+  const state: PersistedState = {
+    overrides: { [cell.componentId]: cell.state },
+    modifiers: preset ? presetModifiers(preset) : { ...DEFAULT_MODIFIERS },
+  };
+  return buildShareUrl(href, state);
+}
+
+/** Markdown version of the matrix, for pull requests and issues. */
+export function sweepMarkdown(report: SweepReport, href = ''): string {
+  const presets = SWEEP_PRESETS.filter((preset) => report.presets.includes(preset.id));
+  const lines = [
+    '# StateFlip edge-case matrix',
+    '',
+    `| Component | State | ${presets.map((p) => p.label).join(' | ')} |`,
+    `| --- | --- | ${presets.map(() => ':-:').join(' | ')} |`,
+  ];
+
+  const rows = new Map<string, SweepCell[]>();
+  for (const cell of report.cells) {
+    const key = `${cell.componentId}\u0000${cell.state}`;
+    const group = rows.get(key) ?? [];
+    group.push(cell);
+    rows.set(key, group);
+  }
+
+  for (const [key, group] of rows) {
+    const [id, state] = key.split('\u0000');
+    const marks = presets.map((preset) => {
+      const cell = group.find((item) => item.preset === preset.id);
+      if (!cell) return '–';
+      return cell.findings.length === 0 ? '·' : `⚠${cell.findings.length}`;
+    });
+    lines.push(`| ${id} | ${state} | ${marks.join(' | ')} |`);
+  }
+
+  lines.push('', '⚠n problems · `·` clean · `–` not run', '');
+
+  const failing = report.cells.filter((cell) => cell.findings.length > 0);
+  if (failing.length === 0) {
+    lines.push('No problems found in any combination.');
+  } else {
+    lines.push('## Findings', '');
+    for (const cell of failing) {
+      const label = presets.find((p) => p.id === cell.preset)?.label ?? cell.preset;
+      lines.push(`### ${cell.componentId} · ${cell.state} · ${label}`, '');
+      if (href) lines.push(`[Reproduce](${cellShareUrl(cell, href)})`, '');
+      for (const finding of cell.findings) {
+        lines.push(`- ${finding.message} \`${finding.selector}\``);
+      }
+      lines.push('');
+    }
+  }
+
+  if (report.unmeasured.length > 0) {
+    lines.push(
+      `Not measured (add \`data-stateflip-id\`): ${report.unmeasured.join(', ')}`,
+    );
+  }
+  if (report.cancelled) lines.push('', '_The run was cancelled, so these results are partial._');
+  return lines.join('\n');
+}

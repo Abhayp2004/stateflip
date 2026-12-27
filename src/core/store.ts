@@ -95,7 +95,18 @@ export function createStore(): StateFlipStore {
 
   function emit() {
     snapshot = build();
-    listeners.forEach((l) => l());
+    // One throwing subscriber must not stop the others: the persistence listener is
+    // registered first, so a failure there would otherwise skip the modifier sync.
+    // The error is re-thrown asynchronously so it stays visible in development.
+    listeners.forEach((l) => {
+      try {
+        l();
+      } catch (err) {
+        setTimeout(() => {
+          throw err;
+        });
+      }
+    });
   }
 
   return {

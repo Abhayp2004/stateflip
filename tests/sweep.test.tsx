@@ -1,0 +1,606 @@
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { useContext } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { StateBoundary, StateFlipProvider, useUIState } from '../src';
+import { StoreContext } from '../src/react/context';
+import { HOST_TAG } from '../src/overlay/Overlay';
+import type { StateFlipStore } from '../src/core/store';
+import { DEFAULT_MODIFIERS } from '../src/core/types';
+import { clippedElements } from '../src/modifiers/layout';
+import type * as A11yModule from '../src/workflow/a11y';
+import { runAxeRules } from '../src/workflow/a11y';
+import { getReports, resetReports, setReport } from '../src/workflow/reports';
+import {
+  clippedIn,
+  contrastIn,
+  presetModifiers,
+  runSweep,
+  SWEEP_PRESETS,
+} from '../src/workflow/sweep';
+
+function shadow() {
+  const host = document.querySelector(HOST_TAG);
+  expect(host?.shadowRoot).toBeTruthy();
+  return within(host!.shadowRoot as unknown as HTMLElement);
+}
+
+vi.mock('../src/workflow/a11y', async () => {
+  const actual = await vi.importActual<typeof A11yModule>('../src/workflow/a11y');
+  return { ...actual, runAxeRules: vi.fn(actual.runAxeRules) };
+});
+
+// `cleanup()` in tests/setup.ts only unmounts Testing Library trees; elements appended
+// to document.body by hand survive between `it` blocks and would leak into later tests.
+beforeEach(() => {
+  document.body.innerHTML = '';
+});
+
+/** jsdom has no layout, so clipping is simulated by stubbing scroll/client metrics. */
+function clip<T extends HTMLElement>(el: T, axis: 'x' | 'y' = 'x'): T {
+  if (axis === 'y') {
+    el.style.overflowY = 'hidden';
+    Object.defineProperty(el, 'scrollHeight', { value: 200, configurable: true });
+    Object.defineProperty(el, 'clientHeight', { value: 100, configurable: true });
+  } else {
+    el.style.overflowX = 'hidden';
+    Object.defineProperty(el, 'scrollWidth', { value: 200, configurable: true });
+    Object.defineProperty(el, 'clientWidth', { value: 100, configurable: true });
+  }
+  return el;
+}
+
+function addClipped(attrs: { id?: string; axis?: 'x' | 'y' } = {}): HTMLElement {
+  const el = document.createElement('div');
+  if (attrs.id) el.setAttribute('data-stateflip-id', attrs.id);
+  clip(el, attrs.axis ?? 'x');
+  document.body.appendChild(el);
+  return el;
+}
+
+function addClean(): HTMLElement {
+  const el = document.createElement('div');
+  el.style.overflowX = 'hidden';
+  Object.defineProperty(el, 'scrollWidth', { value: 100, configurable: true });
+  Object.defineProperty(el, 'clientWidth', { value: 100, configurable: true });
+  document.body.appendChild(el);
+  return el;
+}
+
+describe('clippedElements', () => {
+  it('finds elements whose content overflows a clipping rule', () => {
+    const x = addClipped();
+    const y = addClipped({ axis: 'y' });
+    addClean();
+    const found = clippedElements();
+    expect(found).toContain(x);
+    expect(found).toContain(y);
+    expect(found).toHaveLength(2);
+  });
+
+  it('skips the overlay host and anything marked ignore', () => {
+    const host = document.createElement('stateflip-root');
+    document.body.appendChild(host);
+    const inside = addClipped();
+    host.appendChild(inside);
+
+    const ignored = addClipped();
+    ignored.setAttribute('data-stateflip-ignore', '');
+
+    expect(clippedElements()).toHaveLength(0);
+  });
+
+  it('honours the limit', () => {
+    for (let i = 0; i < 5; i++) addClipped();
+    expect(clippedElements(3)).toHaveLength(3);
+  });
+
+  it('scopes the scan to a root, so only its descendants count', () => {
+    const outside = addClipped();
+    const marker = document.createElement('div');
+    marker.setAttribute('data-stateflip-id', 'Scoped');
+    document.body.appendChild(marker);
+    const inside = clip(document.createElement('span'));
+    marker.appendChild(inside);
+
+    const found = clippedElements(50, marker);
+    expect(found).toEqual([inside]);
+    expect(found).not.toContain(outside);
+  });
+});
+
+describe('clippedIn', () => {
+  it('does not let clipped elements outside the subtree consume the limit', () => {
+    // 60 clipped elements ahead of the marker in document order: a document-wide
+    // scan would exhaust the 50-element guard before reaching the component.
+    for (let i = 0; i < 60; i++) addClipped();
+    const marker = document.createElement('div');
+    marker.setAttribute('data-stateflip-id', 'Scoped');
+    document.body.appendChild(marker);
+    const inside = clip(document.createElement('span'));
+    inside.id = 'needle';
+    marker.appendChild(inside);
+
+    const findings = clippedIn('Scoped');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.selector).toContain('needle');
+  });
+
+  it('returns nothing when the component has no marker element', () => {
+    addClipped();
+    expect(clippedIn('Absent')).toEqual([]);
+  });
+});
+
+describe('runAxeRules', () => {
+  it('scopes a rule run to an include context and returns violations', async () => {
+    document.body.innerHTML = `
+      <div data-stateflip-id="Scoped"><button id="inside"></button></div>
+      <div><button id="outside"></button></div>
+    `;
+    const result = await runAxeRules(
+      ['button-name'],
+      [['[data-stateflip-id="Scoped"]']],
+    );
+    expect(result.error).toBeUndefined();
+    const targets = result.violations.flatMap((v) => v.nodes.map((n) => String(n.target)));
+    expect(targets.length).toBeGreaterThan(0);
+    // Scoping must be exclusive: the button outside the include context is never reported.
+    expect(targets.join(' ')).toContain('inside');
+    expect(targets.join(' ')).not.toContain('outside');
+  });
+
+  it('reports a readable error instead of throwing when a rule id is unknown', async () => {
+    document.body.innerHTML = '<p>hi</p>';
+    const result = await runAxeRules(['not-a-real-rule']);
+    expect(result.violations).toEqual([]);
+    expect(result.error).toBeTruthy();
+  });
+});
+
+let store: StateFlipStore | null = null;
+function Grab() {
+  store = useContext(StoreContext);
+  return null;
+}
+
+/** Clips only while `empty` is forced, so one cell fails and the others do not. */
+function Clipper() {
+  const { data } = useUIState('Clipper', { data: [1, 2] as number[] });
+  const empty = Array.isArray(data) && data.length === 0;
+  return (
+    <div data-stateflip-id="Clipper">
+      {empty ? <span ref={stub} style={{ overflowX: 'hidden' }}>x</span> : <span>ok</span>}
+    </div>
+  );
+}
+
+function stub(el: HTMLElement | null) {
+  if (!el) return;
+  Object.defineProperty(el, 'scrollWidth', { value: 200, configurable: true });
+  Object.defineProperty(el, 'clientWidth', { value: 100, configurable: true });
+}
+
+function Fixture() {
+  return (
+    <StateFlipProvider persist={false} overlay={false}>
+      <Grab />
+      <Clipper />
+      <StateBoundary id="Boundary" empty={<p>empty</p>}>
+        <p>content</p>
+      </StateBoundary>
+      <Unmarked />
+    </StateFlipProvider>
+  );
+}
+
+function Unmarked() {
+  useUIState('NoMarker', { data: [1] }, { label: 'No marker' });
+  return <p>nothing marked</p>;
+}
+
+describe('runSweep', () => {
+  it('flags the cell whose combination clips, and leaves the others clean', async () => {
+    render(<Fixture />);
+    const report = await runSweep(store!, { settle: 1, componentIds: ['Clipper'] });
+
+    const failing = report.cells.filter((c) => c.findings.length > 0);
+    expect(failing.length).toBeGreaterThan(0);
+    expect(failing.every((c) => c.state === 'empty')).toBe(true);
+    expect(failing[0]!.findings[0]!.kind).toBe('overflow');
+    expect(failing[0]!.findings[0]!.selector).toContain('Clipper');
+  });
+
+  it('runs every state x preset combination the component offers', async () => {
+    render(<Fixture />);
+    const report = await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
+    // StateBoundary offers only `empty`, so: 1 state x 5 presets.
+    expect(report.cells).toHaveLength(SWEEP_PRESETS.length);
+    expect(new Set(report.cells.map((c) => c.preset)).size).toBe(SWEEP_PRESETS.length);
+  });
+
+  it('restores the exact state the user had before the run', async () => {
+    render(<Fixture />);
+    act(() => {
+      store!.setOverride('Clipper', 'error');
+      store!.setModifier('fontScale', 1.25);
+    });
+    await runSweep(store!, { settle: 1 });
+    const after = store!.getPersistedState();
+    expect(after.overrides).toEqual({ Clipper: 'error' });
+    expect(after.modifiers.fontScale).toBe(1.25);
+    expect(after.modifiers.rtl).toBe(false);
+    expect(after.modifiers.darkMode).toBe(false);
+  });
+
+  it('never lets one preset leak into the next cell', async () => {
+    render(<Fixture />);
+    const seen: boolean[] = [];
+    await runSweep(store!, {
+      settle: 1,
+      componentIds: ['Boundary'],
+      onProgress: () => seen.push(store!.getPersistedState().modifiers.rtl),
+    });
+    // Exactly one cell (the RTL preset) may have rtl on.
+    expect(seen.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('reports a cancelled run with partial cells and a restored store', async () => {
+    render(<Fixture />);
+    const controller = new AbortController();
+    const report = await runSweep(store!, {
+      settle: 1,
+      signal: controller.signal,
+      onProgress: (done) => {
+        if (done === 2) controller.abort();
+      },
+    });
+    expect(report.cancelled).toBe(true);
+    expect(report.cells.length).toBeGreaterThan(0);
+    expect(store!.getPersistedState().modifiers).toEqual(DEFAULT_MODIFIERS);
+  });
+
+  it('lists components with no data-stateflip-id as unmeasured', async () => {
+    render(<Fixture />);
+    const report = await runSweep(store!, { settle: 1 });
+    expect(report.unmeasured).toContain('No marker');
+    expect(report.unmeasured).not.toContain('Boundary');
+  });
+
+  it('restores state even when a detector throws', async () => {
+    render(<Fixture />);
+    await expect(
+      runSweep(store!, {
+        settle: 1,
+        componentIds: ['Boundary'],
+        onProgress: () => {
+          throw new Error('boom');
+        },
+      }),
+    ).rejects.toThrow('boom');
+    expect(store!.getPersistedState().modifiers).toEqual(DEFAULT_MODIFIERS);
+  });
+
+  it('restores page text exactly after cycling the long-text preset', async () => {
+    render(<Fixture />);
+    const before = document.body.textContent;
+    // Two full sweeps, so the text modifier is applied and cleaned up repeatedly.
+    await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
+    await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
+    expect(document.body.textContent).toBe(before);
+  });
+});
+
+describe('contrastIn', () => {
+  it('findings are returned and mapped', async () => {
+    const { runAxeRules: mockedRunAxeRules } = await import('../src/workflow/a11y');
+    vi.mocked(mockedRunAxeRules).mockResolvedValue({
+      violations: [
+        {
+          id: 'color-contrast',
+          impact: 'serious',
+          help: 'Elements must have sufficient color contrast',
+          nodes: [
+            {
+              target: ['p'],
+              any: [{ message: 'Element has insufficient color contrast' }],
+            },
+          ],
+        },
+      ],
+    });
+    document.body.innerHTML = '<div data-stateflip-id="Scoped"><p>text</p></div>';
+    const findings = await contrastIn('Scoped');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.kind).toBe('contrast');
+    expect(findings[0]!.selector).toBe('p');
+    expect(findings[0]!.message).toBe('Element has insufficient color contrast');
+  });
+
+  it('error becomes one synthetic finding', async () => {
+    const { runAxeRules: mockedRunAxeRules } = await import('../src/workflow/a11y');
+    const errorMsg = 'axe-core is not installed. Run: npm install --save-dev axe-core';
+    vi.mocked(mockedRunAxeRules).mockResolvedValue({
+      violations: [],
+      error: errorMsg,
+    });
+    document.body.innerHTML = '<div data-stateflip-id="Present"></div>';
+    const findings = await contrastIn('Present');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.kind).toBe('contrast');
+    expect(findings[0]!.message).toBe(errorMsg);
+  });
+
+  it('marker guard', async () => {
+    const { runAxeRules: mockedRunAxeRules } = await import('../src/workflow/a11y');
+    document.body.innerHTML = '<div data-stateflip-id="Present"></div>';
+    const findings = await contrastIn('Absent');
+    expect(findings).toEqual([]);
+    expect(vi.mocked(mockedRunAxeRules)).not.toHaveBeenCalled();
+  });
+});
+
+describe('runSweep contrast integration', () => {
+  it('exclusivity, non-vacuously', async () => {
+    const { runAxeRules: mockedRunAxeRules } = await import('../src/workflow/a11y');
+    // Mock so EVERY call resolves a violation, guaranteeing findings on any axe call
+    vi.mocked(mockedRunAxeRules).mockResolvedValue({
+      violations: [
+        {
+          id: 'color-contrast',
+          impact: 'serious',
+          help: 'Elements must have sufficient color contrast',
+          nodes: [
+            {
+              target: ['p'],
+              any: [{ message: 'Contrast is bad' }],
+            },
+          ],
+        },
+      ],
+    });
+    render(<Fixture />);
+    const report = await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
+    const withContrast = report.cells.filter((c) =>
+      c.findings.some((f) => f.kind === 'contrast'),
+    );
+    // Because the mock guarantees a finding on any call, this fails loudly if contrast runs on other presets
+    expect(withContrast.length).toBeGreaterThan(0);
+    expect(withContrast.every((c) => c.preset === 'darkMode')).toBe(true);
+  });
+});
+
+import { cellShareUrl, sweepMarkdown } from '../src/workflow/sweep';
+import { readUrlState } from '../src/core/persistence';
+import type { PresetId, SweepReport } from '../src/workflow/types';
+
+const sample: SweepReport = {
+  ranAt: 1,
+  presets: ['rtl', 'fontScale'],
+  cells: [
+    { componentId: 'UserList', state: 'error', preset: 'rtl', findings: [] },
+    {
+      componentId: 'UserList',
+      state: 'error',
+      preset: 'fontScale',
+      findings: [
+        { kind: 'overflow', selector: 'div > p', message: 'Content is clipped by an overflow rule.' },
+      ],
+    },
+  ],
+  unmeasured: ['No marker'],
+};
+
+describe('cellShareUrl', () => {
+  it('encodes the cell as a link that reproduces the combination', () => {
+    const url = cellShareUrl(sample.cells[1]!, 'https://app.test/people');
+    const decoded = readUrlState(url);
+    expect(decoded?.overrides).toEqual({ UserList: 'error' });
+    expect(decoded?.modifiers.fontScale).toBe(1.5);
+    expect(decoded?.modifiers.rtl).toBe(false);
+  });
+});
+
+describe('sweepMarkdown', () => {
+  it('renders the matrix, the findings and the unmeasured note', () => {
+    const md = sweepMarkdown(sample, 'https://app.test/people');
+    expect(md).toContain('| Component | State | RTL | 150% font |');
+    expect(md).toContain('| UserList | error | · | ⚠1 |');
+    expect(md).toContain('## Findings');
+    expect(md).toContain('`div > p`');
+    expect(md).toContain('[Reproduce](https://app.test/people?uistate=');
+    expect(md).toContain('Not measured (add `data-stateflip-id`): No marker');
+  });
+
+  it('says so plainly when nothing failed', () => {
+    const clean: SweepReport = { ...sample, cells: [sample.cells[0]!], unmeasured: [] };
+    expect(sweepMarkdown(clean)).toContain('No problems found in any combination.');
+  });
+
+  it('marks a cancelled run as partial', () => {
+    expect(sweepMarkdown({ ...sample, cancelled: true })).toContain(
+      '_The run was cancelled, so these results are partial._',
+    );
+  });
+
+  it('groups rows correctly by component and state with multiple distinct pairs', () => {
+    const multiReport: SweepReport = {
+      ranAt: 1,
+      presets: ['rtl', 'fontScale'],
+      cells: [
+        { componentId: 'UserList', state: 'error', preset: 'rtl', findings: [] },
+        { componentId: 'UserList', state: 'error', preset: 'fontScale', findings: [] },
+        { componentId: 'UserList', state: 'loading', preset: 'rtl', findings: [] },
+        { componentId: 'UserList', state: 'loading', preset: 'fontScale', findings: [] },
+        { componentId: 'Post', state: 'error', preset: 'rtl', findings: [] },
+        { componentId: 'Post', state: 'error', preset: 'fontScale', findings: [] },
+      ],
+      unmeasured: [],
+    };
+    const md = sweepMarkdown(multiReport);
+    // Verify each row appears with correct component and state
+    expect(md).toContain('| UserList | error |');
+    expect(md).toContain('| UserList | loading |');
+    expect(md).toContain('| Post | error |');
+  });
+
+  it('handles component ids with spaces in row grouping', () => {
+    const spaceReport: SweepReport = {
+      ranAt: 1,
+      presets: ['rtl', 'fontScale'],
+      cells: [
+        { componentId: 'User Card', state: 'error', preset: 'rtl', findings: [] },
+        { componentId: 'User Card', state: 'error', preset: 'fontScale', findings: [] },
+      ],
+      unmeasured: [],
+    };
+    const md = sweepMarkdown(spaceReport);
+    // Verify the component name with space is intact
+    expect(md).toContain('| User Card | error |');
+  });
+
+  it('renders the – not-run glyph when a preset has no cell', () => {
+    const partialReport: SweepReport = {
+      ranAt: 1,
+      presets: ['rtl', 'fontScale', 'viewport'],
+      cells: [
+        { componentId: 'Button', state: 'loading', preset: 'rtl', findings: [] },
+        { componentId: 'Button', state: 'loading', preset: 'fontScale', findings: [] },
+        // Note: no cell for viewport preset, so it should show –
+      ],
+      unmeasured: [],
+    };
+    const md = sweepMarkdown(partialReport);
+    expect(md).toContain('| Button | loading | · | · | – |');
+  });
+
+  it('asserts the exact header line', () => {
+    const md = sweepMarkdown(sample);
+    expect(md).toContain('# StateFlip edge-case matrix');
+  });
+
+  it('asserts the exact legend line', () => {
+    const md = sweepMarkdown(sample);
+    expect(md).toContain('⚠n problems · `·` clean · `–` not run');
+  });
+
+  it('asserts the exact alignment row format', () => {
+    const md = sweepMarkdown(sample);
+    expect(md).toContain('| --- | --- | :-: | :-: |');
+  });
+});
+
+describe('matrix overlay section', () => {
+  it('runs a sweep from the panel and renders the matrix', async () => {
+    resetReports();
+    render(
+      <StateFlipProvider persist={false} defaultOpen>
+        <StateBoundary id="Boundary" empty={<p>empty</p>}>
+          <p>content</p>
+        </StateBoundary>
+      </StateFlipProvider>,
+    );
+    fireEvent.click(shadow().getByRole('button', { name: /run sweep/i }));
+    await waitFor(() => expect(getReports().sweep).not.toBeNull());
+    expect(getReports().sweep!.cells.length).toBeGreaterThan(0);
+    // A matrix-only string: "Boundary" appears in the components list too, and
+    // getByText throws when a query matches more than one element.
+    // "150% font" also appears as a preset checkbox label, so getByText on the
+    // whole panel would match twice; scope to the matrix table itself.
+    const table = shadow().getByRole('table');
+    expect(within(table).getByText('150% font')).toBeTruthy();
+  });
+
+  it('cancelling a sweep does not break the next run (no stale controller)', async () => {
+    resetReports();
+    render(
+      <StateFlipProvider persist={false} defaultOpen>
+        <StateBoundary id="Boundary" empty={<p>empty</p>}>
+          <p>content</p>
+        </StateBoundary>
+      </StateFlipProvider>,
+    );
+
+    fireEvent.click(shadow().getByRole('button', { name: /run sweep/i }));
+    const cancelButton = await shadow().findByRole('button', { name: /^cancel$/i });
+    fireEvent.click(cancelButton);
+
+    await waitFor(() => expect(getReports().sweep?.cancelled).toBe(true));
+    expect(getReports().sweep!.cells.length).toBeGreaterThan(0);
+    // Boundary offers only `empty`, so a complete run is exactly one cell per preset.
+    expect(getReports().sweep!.cells.length).toBeLessThan(SWEEP_PRESETS.length);
+
+    // A stale, already-aborted controller reused across runs would make this second
+    // sweep cancel immediately too, instead of completing.
+    fireEvent.click(await shadow().findByRole('button', { name: /run sweep/i }));
+    await waitFor(() =>
+      expect(getReports().sweep!.cells.length).toBe(SWEEP_PRESETS.length),
+    );
+    expect(getReports().sweep!.cancelled).toBeFalsy();
+  });
+
+  it('applies a cell by hydrating exactly that combination', async () => {
+    resetReports();
+    render(
+      <StateFlipProvider persist={false} defaultOpen>
+        <Grab />
+        <StateBoundary id="Boundary" empty={<p>empty</p>}>
+          <p>content</p>
+        </StateBoundary>
+      </StateFlipProvider>,
+    );
+
+    fireEvent.click(shadow().getByRole('button', { name: /run sweep/i }));
+    await waitFor(() => expect(getReports().sweep).not.toBeNull());
+
+    const viewport = SWEEP_PRESETS.find((preset) => preset.id === 'viewport')!;
+    const cellButton = shadow().getByRole('button', {
+      name: new RegExp(`^Boundary, empty, ${viewport.label}:`, 'i'),
+    });
+    fireEvent.click(cellButton);
+
+    const after = store!.getPersistedState();
+    expect(after.overrides).toEqual({ Boundary: 'empty' });
+    // The full modifier set for the preset, including modifiers the preset itself
+    // does not set (those stay at their defaults, not whatever was set before).
+    expect(after.modifiers).toEqual(presetModifiers(viewport));
+    expect(after.modifiers.rtl).toBe(DEFAULT_MODIFIERS.rtl);
+    expect(after.modifiers.fontScale).toBe(DEFAULT_MODIFIERS.fontScale);
+  });
+
+  it('renders no column or interactive cell for a preset id outside SWEEP_PRESETS', () => {
+    resetReports();
+    render(
+      <StateFlipProvider persist={false} defaultOpen>
+        <StateBoundary id="Boundary" empty={<p>empty</p>}>
+          <p>content</p>
+        </StateBoundary>
+      </StateFlipProvider>,
+    );
+
+    // A report whose `presets` carries a bogus id alongside two real ones. Only a
+    // test can construct this: `SweepCell['preset']` and `SweepReport['presets']`
+    // are typed `PresetId`, so the cast below is required to represent data that
+    // should never occur in practice but that the UI must still filter out safely.
+    // Set after mount: `StateFlipProvider` resets reports to empty on mount, so
+    // setting it before `render` would just get wiped.
+    const bogusReport: SweepReport = {
+      ranAt: 1,
+      presets: ['viewport', 'rtl', 'bogus' as PresetId],
+      cells: [
+        { componentId: 'Boundary', state: 'empty', preset: 'viewport', findings: [] },
+        { componentId: 'Boundary', state: 'empty', preset: 'rtl', findings: [] },
+      ],
+      unmeasured: [],
+    };
+    act(() => setReport('sweep', bogusReport));
+
+    const table = shadow().getByRole('table');
+    // Exactly the two real presets become columns, in SWEEP_PRESETS order, never
+    // the bogus id; "State" is the leading, non-preset column.
+    const headers = within(table).getAllByRole('columnheader');
+    expect(headers.map((header) => header.textContent)).toEqual(['State', 'RTL', 'Mobile']);
+    expect(within(table).queryByRole('button', { name: /bogus/i })).toBeNull();
+    // One button per real-preset cell per row; nothing extra for the bogus column.
+    expect(within(table).getAllByRole('button')).toHaveLength(2);
+  });
+});
