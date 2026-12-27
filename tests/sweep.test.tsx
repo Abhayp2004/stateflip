@@ -9,7 +9,7 @@ import { DEFAULT_MODIFIERS } from '../src/core/types';
 import { clippedElements } from '../src/modifiers/layout';
 import type * as A11yModule from '../src/workflow/a11y';
 import { runAxeRules } from '../src/workflow/a11y';
-import { getReports, resetReports } from '../src/workflow/reports';
+import { getReports, resetReports, setReport } from '../src/workflow/reports';
 import { contrastIn, presetModifiers, runSweep, SWEEP_PRESETS } from '../src/workflow/sweep';
 
 function shadow() {
@@ -324,7 +324,7 @@ describe('runSweep contrast integration', () => {
 
 import { cellShareUrl, sweepMarkdown } from '../src/workflow/sweep';
 import { readUrlState } from '../src/core/persistence';
-import type { SweepReport } from '../src/workflow/types';
+import type { PresetId, SweepReport } from '../src/workflow/types';
 
 const sample: SweepReport = {
   ranAt: 1,
@@ -491,7 +491,7 @@ describe('matrix overlay section', () => {
     expect(getReports().sweep!.cancelled).toBeFalsy();
   });
 
-  it('applying a cell hydrates exactly that combination, and an unknown preset is a no-op', async () => {
+  it('applies a cell by hydrating exactly that combination', async () => {
     resetReports();
     render(
       <StateFlipProvider persist={false} defaultOpen>
@@ -518,17 +518,42 @@ describe('matrix overlay section', () => {
     expect(after.modifiers).toEqual(presetModifiers(viewport));
     expect(after.modifiers.rtl).toBe(DEFAULT_MODIFIERS.rtl);
     expect(after.modifiers.fontScale).toBe(DEFAULT_MODIFIERS.fontScale);
+  });
 
-    // `applyCell`'s `SWEEP_PRESETS.find(...)` guard against an unknown preset id is
-    // unreachable through the rendered button: the matrix only ever renders a button
-    // for a cell whose `preset` already matches one of `SWEEP_PRESETS`'s own ids (the
-    // column it renders under), and `SweepCell['preset']` is typed as `PresetId`, so
-    // no real cell can carry an id outside that set without an unsafe cast. The guard
-    // itself is exercised directly here instead: the same lookup `applyCell` performs
-    // returns `undefined` for an id outside `SWEEP_PRESETS`, which is exactly the
-    // condition under which `applyCell` returns without calling `store.hydrate`.
-    const before = store!.getPersistedState();
-    expect(SWEEP_PRESETS.find((preset) => preset.id === ('bogus' as never))).toBeUndefined();
-    expect(store!.getPersistedState()).toEqual(before);
+  it('renders no column or interactive cell for a preset id outside SWEEP_PRESETS', () => {
+    resetReports();
+    render(
+      <StateFlipProvider persist={false} defaultOpen>
+        <StateBoundary id="Boundary" empty={<p>empty</p>}>
+          <p>content</p>
+        </StateBoundary>
+      </StateFlipProvider>,
+    );
+
+    // A report whose `presets` carries a bogus id alongside two real ones. Only a
+    // test can construct this: `SweepCell['preset']` and `SweepReport['presets']`
+    // are typed `PresetId`, so the cast below is required to represent data that
+    // should never occur in practice but that the UI must still filter out safely.
+    // Set after mount: `StateFlipProvider` resets reports to empty on mount, so
+    // setting it before `render` would just get wiped.
+    const bogusReport: SweepReport = {
+      ranAt: 1,
+      presets: ['viewport', 'rtl', 'bogus' as PresetId],
+      cells: [
+        { componentId: 'Boundary', state: 'empty', preset: 'viewport', findings: [] },
+        { componentId: 'Boundary', state: 'empty', preset: 'rtl', findings: [] },
+      ],
+      unmeasured: [],
+    };
+    act(() => setReport('sweep', bogusReport));
+
+    const table = shadow().getByRole('table');
+    // Exactly the two real presets become columns, in SWEEP_PRESETS order, never
+    // the bogus id; "State" is the leading, non-preset column.
+    const headers = within(table).getAllByRole('columnheader');
+    expect(headers.map((header) => header.textContent)).toEqual(['State', 'RTL', 'Mobile']);
+    expect(within(table).queryByRole('button', { name: /bogus/i })).toBeNull();
+    // One button per real-preset cell per row; nothing extra for the bogus column.
+    expect(within(table).getAllByRole('button')).toHaveLength(2);
   });
 });
