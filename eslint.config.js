@@ -12,6 +12,9 @@ export default tseslint.config(
       'node_modules',
       'site',
       'site-v1-backup',
+      // Launch/marketing video tooling. Not in `files`, so it never ships; it needs
+      // its own config (Remotion, .cjs scripts) rather than the package's rules.
+      'launch',
       'playground/dist',
       '**/*.tgz',
     ],
