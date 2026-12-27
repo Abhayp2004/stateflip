@@ -362,6 +362,74 @@ describe('sweepMarkdown', () => {
   });
 
   it('marks a cancelled run as partial', () => {
-    expect(sweepMarkdown({ ...sample, cancelled: true })).toContain('cancelled');
+    expect(sweepMarkdown({ ...sample, cancelled: true })).toContain(
+      '_The run was cancelled, so these results are partial._',
+    );
+  });
+
+  it('groups rows correctly by component and state with multiple distinct pairs', () => {
+    const multiReport: SweepReport = {
+      ranAt: 1,
+      presets: ['rtl', 'fontScale'],
+      cells: [
+        { componentId: 'UserList', state: 'error', preset: 'rtl', findings: [] },
+        { componentId: 'UserList', state: 'error', preset: 'fontScale', findings: [] },
+        { componentId: 'UserList', state: 'loading', preset: 'rtl', findings: [] },
+        { componentId: 'UserList', state: 'loading', preset: 'fontScale', findings: [] },
+        { componentId: 'Post', state: 'error', preset: 'rtl', findings: [] },
+        { componentId: 'Post', state: 'error', preset: 'fontScale', findings: [] },
+      ],
+      unmeasured: [],
+    };
+    const md = sweepMarkdown(multiReport);
+    // Verify each row appears with correct component and state
+    expect(md).toContain('| UserList | error |');
+    expect(md).toContain('| UserList | loading |');
+    expect(md).toContain('| Post | error |');
+  });
+
+  it('handles component ids with spaces in row grouping', () => {
+    const spaceReport: SweepReport = {
+      ranAt: 1,
+      presets: ['rtl', 'fontScale'],
+      cells: [
+        { componentId: 'User Card', state: 'error', preset: 'rtl', findings: [] },
+        { componentId: 'User Card', state: 'error', preset: 'fontScale', findings: [] },
+      ],
+      unmeasured: [],
+    };
+    const md = sweepMarkdown(spaceReport);
+    // Verify the component name with space is intact
+    expect(md).toContain('| User Card | error |');
+  });
+
+  it('renders the – not-run glyph when a preset has no cell', () => {
+    const partialReport: SweepReport = {
+      ranAt: 1,
+      presets: ['rtl', 'fontScale', 'viewport'],
+      cells: [
+        { componentId: 'Button', state: 'loading', preset: 'rtl', findings: [] },
+        { componentId: 'Button', state: 'loading', preset: 'fontScale', findings: [] },
+        // Note: no cell for viewport preset, so it should show –
+      ],
+      unmeasured: [],
+    };
+    const md = sweepMarkdown(partialReport);
+    expect(md).toContain('| Button | loading | · | · | – |');
+  });
+
+  it('asserts the exact header line', () => {
+    const md = sweepMarkdown(sample);
+    expect(md).toContain('# StateFlip edge-case matrix');
+  });
+
+  it('asserts the exact legend line', () => {
+    const md = sweepMarkdown(sample);
+    expect(md).toContain('⚠n problems · `·` clean · `–` not run');
+  });
+
+  it('asserts the exact alignment row format', () => {
+    const md = sweepMarkdown(sample);
+    expect(md).toContain('| --- | --- | :-: | :-: |');
   });
 });
