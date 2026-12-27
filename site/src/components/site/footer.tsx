@@ -21,6 +21,7 @@ const groups = [
     ["GitHub", repository],
     ["npm", "https://www.npmjs.com/package/stateflip"],
     ["Issues", repository + "/issues"],
+    ["Privacy", "/privacy"],
   ] },
 ] as const;
 
