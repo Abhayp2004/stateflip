@@ -40,8 +40,14 @@
 Create `tests/sweep.test.tsx`:
 
 ```tsx
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { clippedElements } from '../src/modifiers/layout';
+
+// `cleanup()` in tests/setup.ts only unmounts Testing Library trees; elements appended
+// to document.body by hand survive between `it` blocks and would leak into later tests.
+beforeEach(() => {
+  document.body.innerHTML = '';
+});
 
 /** jsdom has no layout, so clipping is simulated by stubbing scroll/client metrics. */
 function addClipped(attrs: { id?: string; axis?: 'x' | 'y' } = {}): HTMLElement {
@@ -979,7 +985,9 @@ describe('matrix overlay section', () => {
     fireEvent.click(shadow().getByRole('button', { name: /run sweep/i }));
     await waitFor(() => expect(getReports().sweep).not.toBeNull());
     expect(getReports().sweep!.cells.length).toBeGreaterThan(0);
-    expect(shadow().getByText('Boundary')).toBeTruthy();
+    // A matrix-only string: "Boundary" appears in the components list too, and
+    // getByText throws when a query matches more than one element.
+    expect(shadow().getByText('150% font')).toBeTruthy();
   });
 });
 ```
