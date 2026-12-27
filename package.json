@@ -1,6 +1,6 @@
 {
   "name": "stateflip",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Flip any React component into loading, empty, error, RTL and other edge-case UI states with one keyboard shortcut.",
   "license": "MIT",
   "author": "Abhay Parekh",
