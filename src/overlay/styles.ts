@@ -378,6 +378,16 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .coverage th:first-child { text-align: left; text-transform: none; letter-spacing: 0; color: var(--sf-fg); }
 .coverage td[data-reaction='ignores'] { color: var(--sf-error); font-weight: 700; }
 .coverage td[data-reaction='reacts'] { color: var(--sf-success); font-weight: 700; }
+.presets { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 8px 0 4px; }
+.presets label { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; }
+.matrix { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 11px; }
+.matrix th, .matrix td { padding: 6px 4px; border-bottom: 1px solid var(--sf-line); text-align: center; }
+.matrix thead th { font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: var(--sf-muted); }
+.matrix tbody th[scope='row'] { text-align: left; padding-left: 10px; font-weight: 400; color: var(--sf-muted); }
+.matrix .matrix-group th { text-align: left; font-weight: 600; color: var(--sf-fg); padding-top: 10px; }
+.matrix td button { width: 100%; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 2px; }
+.matrix td button:focus-visible { outline: 2px solid var(--sf-signal-ink); outline-offset: 1px; }
+.matrix td[data-problems='true'] { color: var(--sf-error); font-weight: 700; }
 .react-box {
   position: fixed; z-index: 2147483644; pointer-events: none; border-radius: 2px;
   border: 2px solid var(--sf-success);

@@ -1,14 +1,22 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { useContext } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StateBoundary, StateFlipProvider, useUIState } from '../src';
 import { StoreContext } from '../src/react/context';
+import { HOST_TAG } from '../src/overlay/Overlay';
 import type { StateFlipStore } from '../src/core/store';
 import { DEFAULT_MODIFIERS } from '../src/core/types';
 import { clippedElements } from '../src/modifiers/layout';
 import type * as A11yModule from '../src/workflow/a11y';
 import { runAxeRules } from '../src/workflow/a11y';
+import { getReports, resetReports } from '../src/workflow/reports';
 import { contrastIn, runSweep, SWEEP_PRESETS } from '../src/workflow/sweep';
+
+function shadow() {
+  const host = document.querySelector(HOST_TAG);
+  expect(host?.shadowRoot).toBeTruthy();
+  return within(host!.shadowRoot as unknown as HTMLElement);
+}
 
 vi.mock('../src/workflow/a11y', async () => {
   const actual = await vi.importActual<typeof A11yModule>('../src/workflow/a11y');
@@ -431,5 +439,27 @@ describe('sweepMarkdown', () => {
   it('asserts the exact alignment row format', () => {
     const md = sweepMarkdown(sample);
     expect(md).toContain('| --- | --- | :-: | :-: |');
+  });
+});
+
+describe('matrix overlay section', () => {
+  it('runs a sweep from the panel and renders the matrix', async () => {
+    resetReports();
+    render(
+      <StateFlipProvider persist={false} defaultOpen>
+        <StateBoundary id="Boundary" empty={<p>empty</p>}>
+          <p>content</p>
+        </StateBoundary>
+      </StateFlipProvider>,
+    );
+    fireEvent.click(shadow().getByRole('button', { name: /run sweep/i }));
+    await waitFor(() => expect(getReports().sweep).not.toBeNull());
+    expect(getReports().sweep!.cells.length).toBeGreaterThan(0);
+    // A matrix-only string: "Boundary" appears in the components list too, and
+    // getByText throws when a query matches more than one element.
+    // "150% font" also appears as a preset checkbox label, so getByText on the
+    // whole panel would match twice; scope to the matrix table itself.
+    const table = shadow().getByRole('table');
+    expect(within(table).getByText('150% font')).toBeTruthy();
   });
 });

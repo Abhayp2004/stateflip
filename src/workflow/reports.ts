@@ -1,5 +1,5 @@
 import type { ForcedState } from '../core/types';
-import type { A11yReport, CoverageReport, ReactionMap } from './types';
+import type { A11yReport, CoverageReport, ReactionMap, SweepReport } from './types';
 
 export interface ReactionView {
   state: ForcedState;
@@ -10,9 +10,10 @@ export interface Reports {
   a11y: A11yReport | null;
   reactions: ReactionView | null;
   coverage: CoverageReport | null;
+  sweep: SweepReport | null;
 }
 
-const EMPTY: Reports = { a11y: null, reactions: null, coverage: null };
+const EMPTY: Reports = { a11y: null, reactions: null, coverage: null, sweep: null };
 
 let current: Reports = EMPTY;
 const listeners = new Set<() => void>();
