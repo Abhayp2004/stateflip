@@ -165,6 +165,20 @@ All of this lives in the same overlay panel.
 
 The keyboard checks move focus briefly while they run, and reaction probing flips states for about a second, so run them on a dev page, not mid-edit.
 
+## Edge-case matrix (v0.4)
+
+One sweep forces every registered component into each state it offers, under five
+condition presets — RTL, 150% font, mobile (390 px), long text and dark mode — and
+reports what broke per combination. Layout clipping is checked on every cell; dark
+mode cells also run axe's `color-contrast` rule.
+
+Choose a cell to apply that combination to the live page, or copy the matrix as
+Markdown with a reproduce link per failure. High contrast is deliberately not a
+preset: it is implemented as a CSS `filter`, which axe cannot see through.
+
+Measurement needs a `data-stateflip-id` element, which `StateBoundary` adds. A
+component without one is reported as not measured rather than counted as clean.
+
 ### Plugins
 
 ```ts

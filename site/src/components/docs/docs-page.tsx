@@ -272,6 +272,26 @@ export function DocsPage() {
         </dl>
         <p>Probes temporarily change component states and restore them afterward. Keyboard checks briefly move focus.</p>
 
+        <Heading id="matrix" />
+        <p>
+          Run one sweep to see every component in every state under each condition
+          below. Each cell reports clipped layout; the dark mode column also runs an
+          axe contrast check. Choose a cell to apply that combination to the page.
+        </p>
+        <dl>
+          <div><dt>RTL</dt><dd>Sets <code>dir=&quot;rtl&quot;</code>, revealing hardcoded left and right spacing.</dd></div>
+          <div><dt>150% font</dt><dd>Catches fixed heights and single-line text that clips.</dd></div>
+          <div><dt>Mobile</dt><dd>Constrains the page to 390 pixels.</dd></div>
+          <div><dt>Long text</dt><dd>Extends text about 40%, catching truncation.</dd></div>
+          <div><dt>Dark mode</dt><dd>Applies your dark styles and checks contrast.</dd></div>
+        </dl>
+        <p>
+          Components need a <code>data-stateflip-id</code> element to be measured, which{" "}
+          <code>StateBoundary</code> adds for you. A component without one is listed as
+          not measured rather than counted as clean. Copy the report for a pull request,
+          or copy a single cell&apos;s link to send a teammate straight to the broken view.
+        </p>
+
         <Heading id="share" />
         <p>
           Choose <strong>Copy share link</strong> in the overlay to save your overrides and
