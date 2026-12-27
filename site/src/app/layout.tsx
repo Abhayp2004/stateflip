@@ -40,6 +40,13 @@ export const metadata: Metadata = {
     "StateFlip",
   ],
   metadataBase: new URL("https://stateflip.xyz"),
+  applicationName: "StateFlip",
+  creator: "Abhay Parekh",
+  publisher: "Abhay Parekh",
+  category: "technology",
+  // The overlay rewrites the URL with ?uistate=… as people toggle states, so every
+  // share link is a distinct URL. Canonical collapses them back to the clean page.
+  alternates: { canonical: "/" },
   openGraph: {
     title: "StateFlip — Every UI state. One shortcut.",
     description:
@@ -47,6 +54,28 @@ export const metadata: Metadata = {
     url: "https://stateflip.xyz",
     siteName: "StateFlip",
     type: "website",
+    locale: "en_US",
+  },
+  // `opengraph-image` only emits og:image, never twitter:image, so the card is explicit.
+  twitter: {
+    card: "summary_large_image",
+    title: "StateFlip — Every UI state. One shortcut.",
+    description:
+      "Force UI states in the live React tree. One shortcut. Zero production cost.",
+    creator: "@abhxy03",
+    images: ["https://stateflip.xyz/opengraph-image"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      // Without this Google shows a thumbnail instead of the full 1200x630 card.
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
   },
 };
 

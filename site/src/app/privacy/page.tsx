@@ -1,4 +1,9 @@
-export const metadata = { title: "Privacy policy" };
+export const metadata = {
+  title: "Privacy policy",
+  description:
+    "How stateflip.xyz handles site delivery, browser storage for demo settings, and advertising cookies.",
+  alternates: { canonical: "/privacy" },
+};
 
 export default function PrivacyPage() {
   return (
