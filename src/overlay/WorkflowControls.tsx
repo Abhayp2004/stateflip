@@ -567,7 +567,7 @@ function Matrix({
           return (
             <tbody key={id}>
               <tr className="matrix-group">
-                <th scope="colgroup" colSpan={presets.length + 1}>
+                <th scope="rowgroup" colSpan={presets.length + 1}>
                   {id}
                 </th>
               </tr>

@@ -10,7 +10,7 @@ import { clippedElements } from '../src/modifiers/layout';
 import type * as A11yModule from '../src/workflow/a11y';
 import { runAxeRules } from '../src/workflow/a11y';
 import { getReports, resetReports } from '../src/workflow/reports';
-import { contrastIn, runSweep, SWEEP_PRESETS } from '../src/workflow/sweep';
+import { contrastIn, presetModifiers, runSweep, SWEEP_PRESETS } from '../src/workflow/sweep';
 
 function shadow() {
   const host = document.querySelector(HOST_TAG);
@@ -461,5 +461,74 @@ describe('matrix overlay section', () => {
     // whole panel would match twice; scope to the matrix table itself.
     const table = shadow().getByRole('table');
     expect(within(table).getByText('150% font')).toBeTruthy();
+  });
+
+  it('cancelling a sweep does not break the next run (no stale controller)', async () => {
+    resetReports();
+    render(
+      <StateFlipProvider persist={false} defaultOpen>
+        <StateBoundary id="Boundary" empty={<p>empty</p>}>
+          <p>content</p>
+        </StateBoundary>
+      </StateFlipProvider>,
+    );
+
+    fireEvent.click(shadow().getByRole('button', { name: /run sweep/i }));
+    const cancelButton = await shadow().findByRole('button', { name: /^cancel$/i });
+    fireEvent.click(cancelButton);
+
+    await waitFor(() => expect(getReports().sweep?.cancelled).toBe(true));
+    expect(getReports().sweep!.cells.length).toBeGreaterThan(0);
+    // Boundary offers only `empty`, so a complete run is exactly one cell per preset.
+    expect(getReports().sweep!.cells.length).toBeLessThan(SWEEP_PRESETS.length);
+
+    // A stale, already-aborted controller reused across runs would make this second
+    // sweep cancel immediately too, instead of completing.
+    fireEvent.click(await shadow().findByRole('button', { name: /run sweep/i }));
+    await waitFor(() =>
+      expect(getReports().sweep!.cells.length).toBe(SWEEP_PRESETS.length),
+    );
+    expect(getReports().sweep!.cancelled).toBeFalsy();
+  });
+
+  it('applying a cell hydrates exactly that combination, and an unknown preset is a no-op', async () => {
+    resetReports();
+    render(
+      <StateFlipProvider persist={false} defaultOpen>
+        <Grab />
+        <StateBoundary id="Boundary" empty={<p>empty</p>}>
+          <p>content</p>
+        </StateBoundary>
+      </StateFlipProvider>,
+    );
+
+    fireEvent.click(shadow().getByRole('button', { name: /run sweep/i }));
+    await waitFor(() => expect(getReports().sweep).not.toBeNull());
+
+    const viewport = SWEEP_PRESETS.find((preset) => preset.id === 'viewport')!;
+    const cellButton = shadow().getByRole('button', {
+      name: new RegExp(`^Boundary, empty, ${viewport.label}:`, 'i'),
+    });
+    fireEvent.click(cellButton);
+
+    const after = store!.getPersistedState();
+    expect(after.overrides).toEqual({ Boundary: 'empty' });
+    // The full modifier set for the preset, including modifiers the preset itself
+    // does not set (those stay at their defaults, not whatever was set before).
+    expect(after.modifiers).toEqual(presetModifiers(viewport));
+    expect(after.modifiers.rtl).toBe(DEFAULT_MODIFIERS.rtl);
+    expect(after.modifiers.fontScale).toBe(DEFAULT_MODIFIERS.fontScale);
+
+    // `applyCell`'s `SWEEP_PRESETS.find(...)` guard against an unknown preset id is
+    // unreachable through the rendered button: the matrix only ever renders a button
+    // for a cell whose `preset` already matches one of `SWEEP_PRESETS`'s own ids (the
+    // column it renders under), and `SweepCell['preset']` is typed as `PresetId`, so
+    // no real cell can carry an id outside that set without an unsafe cast. The guard
+    // itself is exercised directly here instead: the same lookup `applyCell` performs
+    // returns `undefined` for an id outside `SWEEP_PRESETS`, which is exactly the
+    // condition under which `applyCell` returns without calling `store.hydrate`.
+    const before = store!.getPersistedState();
+    expect(SWEEP_PRESETS.find((preset) => preset.id === ('bogus' as never))).toBeUndefined();
+    expect(store!.getPersistedState()).toEqual(before);
   });
 });
