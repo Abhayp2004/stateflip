@@ -41,10 +41,16 @@ interface Box {
   height: number;
 }
 
-function overflowBoxes(): Box[] {
-  const boxes: Box[] = [];
-  const nodes = document.body.querySelectorAll('body *');
-  for (const el of nodes) {
+const MAX_OUTLINES = 30;
+
+/**
+ * Elements whose content is clipped by an overflow or ellipsis rule.
+ * A pure DOM query: callers format the result (boxes for the painter, selectors
+ * for reports). Returns at most `limit` elements as a scan-cost guard.
+ */
+export function clippedElements(limit: number = MAX_OUTLINES): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  for (const el of document.body.querySelectorAll('body *')) {
     if (!(el instanceof HTMLElement)) continue;
     if (el.closest('[data-stateflip-ignore], stateflip-root')) continue;
     if (el.dataset.stateflipOverflow === '1') continue;
@@ -62,6 +68,15 @@ function overflowBoxes(): Box[] {
         style.overflowY === 'scroll') &&
       el.scrollHeight > el.clientHeight + 1;
     if (!clippedX && !clippedY) continue;
+    found.push(el);
+    if (found.length >= limit) break;
+  }
+  return found;
+}
+
+function overflowBoxes(): Box[] {
+  const boxes: Box[] = [];
+  for (const el of clippedElements()) {
     const rect = el.getBoundingClientRect();
     if (rect.width < 2 || rect.height < 2) continue;
     boxes.push({
@@ -70,7 +85,6 @@ function overflowBoxes(): Box[] {
       width: rect.width,
       height: rect.height,
     });
-    if (boxes.length >= 30) break;
   }
   return boxes;
 }
