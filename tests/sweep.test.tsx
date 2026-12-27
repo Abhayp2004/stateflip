@@ -1,13 +1,19 @@
 import { act, render } from '@testing-library/react';
 import { useContext } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StateBoundary, StateFlipProvider, useUIState } from '../src';
 import { StoreContext } from '../src/react/context';
 import type { StateFlipStore } from '../src/core/store';
 import { DEFAULT_MODIFIERS } from '../src/core/types';
 import { clippedElements } from '../src/modifiers/layout';
+import type * as A11yModule from '../src/workflow/a11y';
 import { runAxeRules } from '../src/workflow/a11y';
 import { contrastIn, runSweep, SWEEP_PRESETS } from '../src/workflow/sweep';
+
+vi.mock('../src/workflow/a11y', async () => {
+  const actual = await vi.importActual<typeof A11yModule>('../src/workflow/a11y');
+  return { ...actual, runAxeRules: vi.fn(actual.runAxeRules) };
+});
 
 // `cleanup()` in tests/setup.ts only unmounts Testing Library trees; elements appended
 // to document.body by hand survive between `it` blocks and would leak into later tests.
@@ -230,27 +236,80 @@ describe('runSweep', () => {
 });
 
 describe('contrastIn', () => {
-  it('returns contrast findings scoped to the component', async () => {
-    document.body.innerHTML =
-      '<div data-stateflip-id="Dim" style="background:#fff">' +
-      '<p style="color:#eee">low contrast text</p></div>';
-    const findings = await contrastIn('Dim');
-    expect(findings.every((f) => f.kind === 'contrast')).toBe(true);
+  it('findings are returned and mapped', async () => {
+    const { runAxeRules: mockedRunAxeRules } = await import('../src/workflow/a11y');
+    vi.mocked(mockedRunAxeRules).mockResolvedValue({
+      violations: [
+        {
+          id: 'color-contrast',
+          impact: 'serious',
+          help: 'Elements must have sufficient color contrast',
+          nodes: [
+            {
+              target: ['p'],
+              any: [{ message: 'Element has insufficient color contrast' }],
+            },
+          ],
+        },
+      ],
+    });
+    document.body.innerHTML = '<div data-stateflip-id="Scoped"><p>text</p></div>';
+    const findings = await contrastIn('Scoped');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.kind).toBe('contrast');
+    expect(findings[0]!.selector).toBe('p');
+    expect(findings[0]!.message).toBe('Element has insufficient color contrast');
   });
 
-  it('surfaces an axe failure as a finding instead of throwing', async () => {
-    document.body.innerHTML = '<div data-stateflip-id="Gone"></div>';
-    await expect(contrastIn('Missing')).resolves.toEqual([]);
+  it('error becomes one synthetic finding', async () => {
+    const { runAxeRules: mockedRunAxeRules } = await import('../src/workflow/a11y');
+    const errorMsg = 'axe-core is not installed. Run: npm install --save-dev axe-core';
+    vi.mocked(mockedRunAxeRules).mockResolvedValue({
+      violations: [],
+      error: errorMsg,
+    });
+    document.body.innerHTML = '<div data-stateflip-id="Present"></div>';
+    const findings = await contrastIn('Present');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.kind).toBe('contrast');
+    expect(findings[0]!.message).toBe(errorMsg);
+  });
+
+  it('marker guard', async () => {
+    const { runAxeRules: mockedRunAxeRules } = await import('../src/workflow/a11y');
+    document.body.innerHTML = '<div data-stateflip-id="Present"></div>';
+    const findings = await contrastIn('Absent');
+    expect(findings).toEqual([]);
+    expect(vi.mocked(mockedRunAxeRules)).not.toHaveBeenCalled();
   });
 });
 
 describe('runSweep contrast integration', () => {
-  it('only runs contrast on the dark-mode cell', async () => {
+  it('exclusivity, non-vacuously', async () => {
+    const { runAxeRules: mockedRunAxeRules } = await import('../src/workflow/a11y');
+    // Mock so EVERY call resolves a violation, guaranteeing findings on any axe call
+    vi.mocked(mockedRunAxeRules).mockResolvedValue({
+      violations: [
+        {
+          id: 'color-contrast',
+          impact: 'serious',
+          help: 'Elements must have sufficient color contrast',
+          nodes: [
+            {
+              target: ['p'],
+              any: [{ message: 'Contrast is bad' }],
+            },
+          ],
+        },
+      ],
+    });
     render(<Fixture />);
     const report = await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
     const withContrast = report.cells.filter((c) =>
       c.findings.some((f) => f.kind === 'contrast'),
     );
+    // Because the mock guarantees a finding on any call, this fails loudly if contrast runs on other presets
+    expect(withContrast.length).toBeGreaterThan(0);
     expect(withContrast.every((c) => c.preset === 'darkMode')).toBe(true);
   });
 });
