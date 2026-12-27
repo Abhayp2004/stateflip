@@ -66,18 +66,19 @@ describe('clippedElements', () => {
 describe('runAxeRules', () => {
   it('scopes a rule run to an include context and returns violations', async () => {
     document.body.innerHTML = `
-      <div data-stateflip-id="Scoped"><button></button></div>
-      <div><button></button></div>
+      <div data-stateflip-id="Scoped"><button id="inside"></button></div>
+      <div><button id="outside"></button></div>
     `;
     const result = await runAxeRules(
       ['button-name'],
       [['[data-stateflip-id="Scoped"]']],
     );
     expect(result.error).toBeUndefined();
-    // Only the button inside the scoped subtree is reported.
     const targets = result.violations.flatMap((v) => v.nodes.map((n) => String(n.target)));
-    expect(targets.some((t) => t.includes('Scoped') || t.includes('button'))).toBe(true);
-    expect(result.violations.length).toBeGreaterThan(0);
+    expect(targets.length).toBeGreaterThan(0);
+    // Scoping must be exclusive: the button outside the include context is never reported.
+    expect(targets.join(' ')).toContain('inside');
+    expect(targets.join(' ')).not.toContain('outside');
   });
 
   it('reports a readable error instead of throwing when a rule id is unknown', async () => {
