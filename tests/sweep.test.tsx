@@ -313,3 +313,55 @@ describe('runSweep contrast integration', () => {
     expect(withContrast.every((c) => c.preset === 'darkMode')).toBe(true);
   });
 });
+
+import { cellShareUrl, sweepMarkdown } from '../src/workflow/sweep';
+import { readUrlState } from '../src/core/persistence';
+import type { SweepReport } from '../src/workflow/types';
+
+const sample: SweepReport = {
+  ranAt: 1,
+  presets: ['rtl', 'fontScale'],
+  cells: [
+    { componentId: 'UserList', state: 'error', preset: 'rtl', findings: [] },
+    {
+      componentId: 'UserList',
+      state: 'error',
+      preset: 'fontScale',
+      findings: [
+        { kind: 'overflow', selector: 'div > p', message: 'Content is clipped by an overflow rule.' },
+      ],
+    },
+  ],
+  unmeasured: ['No marker'],
+};
+
+describe('cellShareUrl', () => {
+  it('encodes the cell as a link that reproduces the combination', () => {
+    const url = cellShareUrl(sample.cells[1]!, 'https://app.test/people');
+    const decoded = readUrlState(url);
+    expect(decoded?.overrides).toEqual({ UserList: 'error' });
+    expect(decoded?.modifiers.fontScale).toBe(1.5);
+    expect(decoded?.modifiers.rtl).toBe(false);
+  });
+});
+
+describe('sweepMarkdown', () => {
+  it('renders the matrix, the findings and the unmeasured note', () => {
+    const md = sweepMarkdown(sample, 'https://app.test/people');
+    expect(md).toContain('| Component | State | RTL | 150% font |');
+    expect(md).toContain('| UserList | error | · | ⚠1 |');
+    expect(md).toContain('## Findings');
+    expect(md).toContain('`div > p`');
+    expect(md).toContain('[Reproduce](https://app.test/people?uistate=');
+    expect(md).toContain('Not measured (add `data-stateflip-id`): No marker');
+  });
+
+  it('says so plainly when nothing failed', () => {
+    const clean: SweepReport = { ...sample, cells: [sample.cells[0]!], unmeasured: [] };
+    expect(sweepMarkdown(clean)).toContain('No problems found in any combination.');
+  });
+
+  it('marks a cancelled run as partial', () => {
+    expect(sweepMarkdown({ ...sample, cancelled: true })).toContain('cancelled');
+  });
+});
