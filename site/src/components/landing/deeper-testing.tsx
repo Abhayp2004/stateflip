@@ -22,10 +22,15 @@ const RESULT: Record<Action, { status: string; tone: string }> = {
   malformed: { status: "200 · {", tone: "error" },
 };
 
+/** Mirrors `urlMatches` in the package (src/modifiers/network.ts): `*` is a wildcard, and
+ *  the pattern is matched anywhere in the URL rather than anchored to both ends. */
 function matches(pattern: string, url: string) {
-  if (!pattern.includes("*")) return url.includes(pattern);
-  const re = new RegExp(`^${pattern.split("*").map(p => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`);
-  return re.test(url);
+  const raw = pattern.trim();
+  if (!raw) return false;
+  if (raw === "*") return true;
+  if (!raw.includes("*")) return url.includes(raw);
+  const source = raw.split("*").map(p => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
+  return new RegExp(source).test(url);
 }
 
 const PEOPLE = [{ name: "Ada Lovelace", role: "Engineer" }, { name: "Grace Hopper", role: "Admiral" }, { name: "Alan Turing", role: "Researcher" }];

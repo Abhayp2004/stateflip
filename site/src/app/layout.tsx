@@ -39,12 +39,12 @@ export const metadata: Metadata = {
     "error",
     "StateFlip",
   ],
-  metadataBase: new URL("https://stateflip.dev"),
+  metadataBase: new URL("https://stateflip.xyz"),
   openGraph: {
     title: "StateFlip — Every UI state. One shortcut.",
     description:
       "Force UI states in the live React tree. One shortcut. Zero production cost.",
-    url: "https://stateflip.dev",
+    url: "https://stateflip.xyz",
     siteName: "StateFlip",
     type: "website",
   },

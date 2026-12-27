@@ -121,6 +121,11 @@ export function StateFlipProvider({
     }
   }, [snapshot, persist, hydrated]);
 
+  const openRef = useRef(overlayOpen);
+  useEffect(() => {
+    openRef.current = overlayOpen;
+  }, [overlayOpen]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const isToggle =
@@ -128,8 +133,20 @@ export function StateFlipProvider({
         event.key.toLowerCase() === "u" &&
         (event.ctrlKey || event.metaKey);
       if (!isToggle || event.repeat || event.defaultPrevented) return;
-      const target = event.composedPath()[0];
-      if (target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"))) return;
+      const path = event.composedPath();
+      // The shortcut always carries Ctrl or Meta, so it can still close the open panel
+      // from its own search box — matching the package overlay's behaviour.
+      const fromOverlay = path.some(
+        node => node instanceof HTMLElement && node.hasAttribute("data-stateflip-host"),
+      );
+      const target = path[0];
+      if (
+        !(fromOverlay && openRef.current) &&
+        target instanceof HTMLElement &&
+        (target.isContentEditable || target.matches("input, textarea, select"))
+      ) {
+        return;
+      }
       event.preventDefault();
       setCollapsed(false);
       setOverlayOpen(open => !open);

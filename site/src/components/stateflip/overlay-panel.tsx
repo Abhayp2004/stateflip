@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Copy, RotateCcw, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -45,19 +45,6 @@ function OverlayBody() {
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
-
-  useLayoutEffect(() => {
-    const found: string[] = [];
-    document.querySelectorAll("[data-stateflip]").forEach((el) => {
-      const id = el.getAttribute("data-stateflip");
-      if (!id) return;
-      found.push(id);
-      flip.register({ id, label: id });
-    });
-    return () => found.forEach((id) => flip.unregister(id));
-    // register/unregister are stable; flip object is not
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flip.register, flip.unregister]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -134,9 +121,9 @@ function OverlayBody() {
 
             className="inline-flex size-11 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground"
 
-            aria-label="Reset forced states"
+            aria-label="Reset forced states and page conditions"
 
-            title="Reset"
+            title="Reset all"
           >
 
             <RotateCcw className="size-3.5" strokeWidth={1.75} />
@@ -590,21 +577,5 @@ export function OverlayPanel({
 
       </div>
     </>
-  );
-}
-
-export function OverlayLauncher() {
-  const flip = useStateFlip();
-  return (
-    <button
-
-      type="button"
-
-      onClick={flip.toggleOverlay}
-
-      className="inline-flex h-9 items-center gap-2 border border-border bg-elevated px-3 font-mono text-[12px] hover:bg-muted"
-    >
-      Open Overlay
-    </button>
   );
 }

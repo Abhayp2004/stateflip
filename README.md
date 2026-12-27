@@ -75,9 +75,13 @@ import { StateBoundary } from 'stateflip';
 | `network`     | `{ slowDelay?: number; failMode?: 'reject' \| '500' }` | `{ slowDelay: 3000, failMode: 'reject' }` |
 | `persist`     | `boolean`                                              | `true`                                    |
 | `defaultOpen` | `boolean`                                              | `false`                                   |
+| `routeKey`    | `string`                                               | —                                         |
+| `overlay`     | `boolean`                                              | `true`                                    |
 
 - `shortcut` accepts `ctrl`, `shift`, `alt` / `option`, `meta` / `cmd` plus one key, e.g. `"alt+shift+s"`. It never fires while you are typing in an input, textarea, select or contenteditable element. <kbd>Esc</kbd> closes the panel.
 - `persist` saves forced states to `localStorage` (`stateflip:v1`) and reads `?uistate=` share links.
+- `routeKey` identifies the current screen (usually the pathname). When it changes, the accessibility and coverage reports are cleared, because they describe one screen. The `stateflip/next-app` and `stateflip/react-router` wrappers set it for you.
+- `overlay` set to `false` runs StateFlip without the panel, for when something else drives it (the Storybook decorator does this).
 - When `enabled` is `false`, or `NODE_ENV` is `"production"`, the provider renders only its children.
 
 ### `useUIState(id, values, options?)`

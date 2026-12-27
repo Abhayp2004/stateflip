@@ -10,3 +10,6 @@ site-v1-backup/
 codex-*.md
 redesign-prompt-*.md
 .impeccable/hook.cache.json
+.cursor/
+site/.agents/
+site/skills-lock.json

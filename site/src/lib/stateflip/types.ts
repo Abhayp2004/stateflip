@@ -43,4 +43,5 @@ export const DEFAULT_GLOBALS: GlobalToggles = {
   network: "normal",
 };
 
-export const STORAGE_KEY = "stateflip:v1";
+// Namespaced away from the package's own `stateflip:v1`, whose shape is different.
+export const STORAGE_KEY = "stateflip:site:v1";
