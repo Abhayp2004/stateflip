@@ -47,10 +47,16 @@ const MAX_OUTLINES = 30;
  * Elements whose content is clipped by an overflow or ellipsis rule.
  * A pure DOM query: callers format the result (boxes for the painter, selectors
  * for reports). Returns at most `limit` elements as a scan-cost guard.
+ *
+ * `root` scopes the scan to one subtree, so the `limit` guard is spent on the
+ * caller's own elements instead of unrelated clipped nodes elsewhere on the page.
  */
-export function clippedElements(limit: number = MAX_OUTLINES): HTMLElement[] {
+export function clippedElements(
+  limit: number = MAX_OUTLINES,
+  root: ParentNode = document.body,
+): HTMLElement[] {
   const found: HTMLElement[] = [];
-  for (const el of document.body.querySelectorAll('body *')) {
+  for (const el of root.querySelectorAll('*')) {
     if (!(el instanceof HTMLElement)) continue;
     if (el.closest('[data-stateflip-ignore], stateflip-root')) continue;
     if (el.dataset.stateflipOverflow === '1') continue;

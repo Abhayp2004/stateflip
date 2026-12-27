@@ -66,14 +66,17 @@ export function presetModifiers(preset: SweepPreset): Modifiers {
 
 /** Clipped elements inside the component's marked subtree. */
 export function clippedIn(id: string): SweepFinding[] {
-  const scope = markerSelector(id);
-  return clippedElements(MAX_CLIPPED)
-    .filter((el) => el.closest(scope) !== null)
-    .map((el) => ({
-      kind: 'overflow' as const,
-      selector: selectorOf(el),
-      message: 'Content is clipped by an overflow rule.',
-    }));
+  // Scope the scan to the marker: a document-wide scan would spend the whole
+  // MAX_CLIPPED guard on scrollable containers elsewhere on the page and report
+  // the component as clean. `querySelectorAll` on an element matches only its
+  // descendants, so no post-hoc subtree filter is needed.
+  const root = document.querySelector(markerSelector(id));
+  if (!root) return [];
+  return clippedElements(MAX_CLIPPED, root).map((el) => ({
+    kind: 'overflow' as const,
+    selector: selectorOf(el),
+    message: 'Content is clipped by an overflow rule.',
+  }));
 }
 
 /** Contrast violations inside the component's marked subtree. */

@@ -148,6 +148,14 @@ export function WorkflowControls({
         signal: controller.signal,
         onProgress: (done, total) => setProgress(`Checked ${done} of ${total}`),
       });
+      // A sweep can run for a minute. If the page navigated meanwhile, the swept
+      // components are gone and their cells would be dead links, so drop the report.
+      const mounted = new Set(store.getSnapshot().components.map((entry) => entry.id));
+      const stillHere = report.cells.some((cell) => mounted.has(cell.componentId));
+      if (report.cells.length > 0 && !stillHere) {
+        setStatus('Sweep discarded: those components are no longer on the page');
+        return;
+      }
       setReport('sweep', report);
       setStatus(report.cancelled ? 'Sweep cancelled' : 'Matrix ready');
     } finally {
@@ -585,7 +593,9 @@ function Matrix({
                         <button
                           type="button"
                           aria-label={`${id}, ${state}, ${preset.label}: ${
-                            count === 0 ? 'no problems' : `${count} problems`
+                            count === 0
+                              ? 'no problems'
+                              : `${count} ${count === 1 ? 'problem' : 'problems'}`
                           }. Apply to the page.`}
                           onClick={() => onApply(cell)}
                         >

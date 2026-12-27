@@ -335,6 +335,11 @@ export function syncUrlParam(state: PersistedState) {
   if (!current.searchParams.has(URL_PARAM)) return;
   const next = buildShareUrl(current.toString(), state);
   if (next !== current.toString()) {
-    window.history.replaceState(window.history.state, '', next);
+    try {
+      window.history.replaceState(window.history.state, '', next);
+    } catch {
+      // Safari throws SecurityError past ~100 replaceState calls per 30s, which a
+      // sweep can reach. A share link that falls out of sync beats a thrown error.
+    }
   }
 }

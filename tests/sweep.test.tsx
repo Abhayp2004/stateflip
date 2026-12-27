@@ -10,7 +10,13 @@ import { clippedElements } from '../src/modifiers/layout';
 import type * as A11yModule from '../src/workflow/a11y';
 import { runAxeRules } from '../src/workflow/a11y';
 import { getReports, resetReports, setReport } from '../src/workflow/reports';
-import { contrastIn, presetModifiers, runSweep, SWEEP_PRESETS } from '../src/workflow/sweep';
+import {
+  clippedIn,
+  contrastIn,
+  presetModifiers,
+  runSweep,
+  SWEEP_PRESETS,
+} from '../src/workflow/sweep';
 
 function shadow() {
   const host = document.querySelector(HOST_TAG);
@@ -30,10 +36,8 @@ beforeEach(() => {
 });
 
 /** jsdom has no layout, so clipping is simulated by stubbing scroll/client metrics. */
-function addClipped(attrs: { id?: string; axis?: 'x' | 'y' } = {}): HTMLElement {
-  const el = document.createElement('div');
-  if (attrs.id) el.setAttribute('data-stateflip-id', attrs.id);
-  if (attrs.axis === 'y') {
+function clip<T extends HTMLElement>(el: T, axis: 'x' | 'y' = 'x'): T {
+  if (axis === 'y') {
     el.style.overflowY = 'hidden';
     Object.defineProperty(el, 'scrollHeight', { value: 200, configurable: true });
     Object.defineProperty(el, 'clientHeight', { value: 100, configurable: true });
@@ -42,6 +46,13 @@ function addClipped(attrs: { id?: string; axis?: 'x' | 'y' } = {}): HTMLElement 
     Object.defineProperty(el, 'scrollWidth', { value: 200, configurable: true });
     Object.defineProperty(el, 'clientWidth', { value: 100, configurable: true });
   }
+  return el;
+}
+
+function addClipped(attrs: { id?: string; axis?: 'x' | 'y' } = {}): HTMLElement {
+  const el = document.createElement('div');
+  if (attrs.id) el.setAttribute('data-stateflip-id', attrs.id);
+  clip(el, attrs.axis ?? 'x');
   document.body.appendChild(el);
   return el;
 }
@@ -81,6 +92,42 @@ describe('clippedElements', () => {
   it('honours the limit', () => {
     for (let i = 0; i < 5; i++) addClipped();
     expect(clippedElements(3)).toHaveLength(3);
+  });
+
+  it('scopes the scan to a root, so only its descendants count', () => {
+    const outside = addClipped();
+    const marker = document.createElement('div');
+    marker.setAttribute('data-stateflip-id', 'Scoped');
+    document.body.appendChild(marker);
+    const inside = clip(document.createElement('span'));
+    marker.appendChild(inside);
+
+    const found = clippedElements(50, marker);
+    expect(found).toEqual([inside]);
+    expect(found).not.toContain(outside);
+  });
+});
+
+describe('clippedIn', () => {
+  it('does not let clipped elements outside the subtree consume the limit', () => {
+    // 60 clipped elements ahead of the marker in document order: a document-wide
+    // scan would exhaust the 50-element guard before reaching the component.
+    for (let i = 0; i < 60; i++) addClipped();
+    const marker = document.createElement('div');
+    marker.setAttribute('data-stateflip-id', 'Scoped');
+    document.body.appendChild(marker);
+    const inside = clip(document.createElement('span'));
+    inside.id = 'needle';
+    marker.appendChild(inside);
+
+    const findings = clippedIn('Scoped');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.selector).toContain('needle');
+  });
+
+  it('returns nothing when the component has no marker element', () => {
+    addClipped();
+    expect(clippedIn('Absent')).toEqual([]);
   });
 });
 
