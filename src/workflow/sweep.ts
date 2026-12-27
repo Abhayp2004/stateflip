@@ -2,9 +2,9 @@ import type { StateFlipStore } from '../core/store';
 import {
   DEFAULT_MODIFIERS,
   FORCED_STATES,
-  type ForcedState,
   type Modifiers,
   type PersistedState,
+  type UIStateName,
 } from '../core/types';
 import { buildShareUrl } from '../core/persistence';
 import { clippedElements } from '../modifiers/layout';
@@ -37,6 +37,16 @@ export const SWEEP_PRESETS: readonly SweepPreset[] = [
 
 const DEFAULT_SETTLE = 60;
 const MAX_CLIPPED = 50;
+
+/**
+ * The sweep's state rows. `success` comes first: it clears the override so the
+ * component's real content is measured, which is the baseline the forced
+ * fallbacks are compared against.
+ */
+export const SWEEP_STATES: readonly UIStateName[] = ['success', ...FORCED_STATES];
+
+/** Row label for the Markdown export. `success` reads as "Real"; everything else is unchanged. */
+const MARKDOWN_STATE_LABELS: Partial<Record<UIStateName, string>> = { success: 'Real' };
 
 export interface SweepOptions {
   /** Columns to run. Default: every preset. */
@@ -121,8 +131,8 @@ export async function runSweep(
   const unmeasured: string[] = [];
   let cancelled = false;
   let done = 0;
-  const statesFor = (states: readonly string[]): ForcedState[] =>
-    FORCED_STATES.filter((state) => states.includes(state));
+  const statesFor = (states: readonly string[]): UIStateName[] =>
+    SWEEP_STATES.filter((state) => states.includes(state));
   const total = components.reduce(
     (sum, entry) => sum + statesFor(entry.states).length * chosen.length,
     0,
@@ -139,7 +149,7 @@ export async function runSweep(
             break outer;
           }
           store.hydrate({
-            overrides: { [entry.id]: state },
+            overrides: state === 'success' ? {} : { [entry.id]: state },
             modifiers: presetModifiers(preset),
           });
           await wait(preset.settle ?? settle);
@@ -170,7 +180,7 @@ export async function runSweep(
 export function cellShareUrl(cell: SweepCell, href: string): string {
   const preset = SWEEP_PRESETS.find((item) => item.id === cell.preset);
   const state: PersistedState = {
-    overrides: { [cell.componentId]: cell.state },
+    overrides: cell.state === 'success' ? {} : { [cell.componentId]: cell.state },
     modifiers: preset ? presetModifiers(preset) : { ...DEFAULT_MODIFIERS },
   };
   return buildShareUrl(href, state);
@@ -201,7 +211,8 @@ export function sweepMarkdown(report: SweepReport, href = ''): string {
       if (!cell) return '–';
       return cell.findings.length === 0 ? '·' : `⚠${cell.findings.length}`;
     });
-    lines.push(`| ${id} | ${state} | ${marks.join(' | ')} |`);
+    const stateLabel = MARKDOWN_STATE_LABELS[state as UIStateName] ?? state;
+    lines.push(`| ${id} | ${stateLabel} | ${marks.join(' | ')} |`);
   }
 
   lines.push('', '⚠n problems · `·` clean · `–` not run', '');
@@ -213,7 +224,8 @@ export function sweepMarkdown(report: SweepReport, href = ''): string {
     lines.push('## Findings', '');
     for (const cell of failing) {
       const label = presets.find((p) => p.id === cell.preset)?.label ?? cell.preset;
-      lines.push(`### ${cell.componentId} · ${cell.state} · ${label}`, '');
+      const stateLabel = MARKDOWN_STATE_LABELS[cell.state] ?? cell.state;
+      lines.push(`### ${cell.componentId} · ${stateLabel} · ${label}`, '');
       if (href) lines.push(`[Reproduce](${cellShareUrl(cell, href)})`, '');
       for (const finding of cell.findings) {
         lines.push(`- ${finding.message} \`${finding.selector}\``);
