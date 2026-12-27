@@ -6,7 +6,7 @@ import {
   type Modifiers,
 } from '../core/types';
 import { clippedElements } from '../modifiers/layout';
-import { selectorOf } from './a11y';
+import { runAxeRules, selectorOf } from './a11y';
 import type { PresetId, SweepCell, SweepFinding, SweepReport } from './types';
 
 export interface SweepPreset {
@@ -74,6 +74,22 @@ export function clippedIn(id: string): SweepFinding[] {
     }));
 }
 
+/** Contrast violations inside the component's marked subtree. */
+export async function contrastIn(id: string): Promise<SweepFinding[]> {
+  if (!document.querySelector(markerSelector(id))) return [];
+  const { violations, error } = await runAxeRules(['color-contrast'], [[markerSelector(id)]]);
+  if (error) {
+    return [{ kind: 'contrast', selector: markerSelector(id), message: error }];
+  }
+  return violations.flatMap((violation) =>
+    violation.nodes.map((node) => ({
+      kind: 'contrast' as const,
+      selector: node.target.map(String).join(' '),
+      message: node.any?.[0]?.message ?? violation.help,
+    })),
+  );
+}
+
 /**
  * Forces each state on each component under each condition preset and records what
  * broke. The user's own overrides and modifiers are restored afterwards, including
@@ -123,12 +139,9 @@ export async function runSweep(
           });
           await wait(preset.settle ?? settle);
           if (document.querySelector(markerSelector(entry.id))) measured = true;
-          cells.push({
-            componentId: entry.id,
-            state,
-            preset: preset.id,
-            findings: clippedIn(entry.id),
-          });
+          const findings = clippedIn(entry.id);
+          if (preset.color) findings.push(...(await contrastIn(entry.id)));
+          cells.push({ componentId: entry.id, state, preset: preset.id, findings });
           options.onProgress?.(++done, total);
         }
       }

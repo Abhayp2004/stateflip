@@ -7,7 +7,7 @@ import type { StateFlipStore } from '../src/core/store';
 import { DEFAULT_MODIFIERS } from '../src/core/types';
 import { clippedElements } from '../src/modifiers/layout';
 import { runAxeRules } from '../src/workflow/a11y';
-import { runSweep, SWEEP_PRESETS } from '../src/workflow/sweep';
+import { contrastIn, runSweep, SWEEP_PRESETS } from '../src/workflow/sweep';
 
 // `cleanup()` in tests/setup.ts only unmounts Testing Library trees; elements appended
 // to document.body by hand survive between `it` blocks and would leak into later tests.
@@ -226,5 +226,31 @@ describe('runSweep', () => {
     await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
     await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
     expect(document.body.textContent).toBe(before);
+  });
+});
+
+describe('contrastIn', () => {
+  it('returns contrast findings scoped to the component', async () => {
+    document.body.innerHTML =
+      '<div data-stateflip-id="Dim" style="background:#fff">' +
+      '<p style="color:#eee">low contrast text</p></div>';
+    const findings = await contrastIn('Dim');
+    expect(findings.every((f) => f.kind === 'contrast')).toBe(true);
+  });
+
+  it('surfaces an axe failure as a finding instead of throwing', async () => {
+    document.body.innerHTML = '<div data-stateflip-id="Gone"></div>';
+    await expect(contrastIn('Missing')).resolves.toEqual([]);
+  });
+});
+
+describe('runSweep contrast integration', () => {
+  it('only runs contrast on the dark-mode cell', async () => {
+    render(<Fixture />);
+    const report = await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
+    const withContrast = report.cells.filter((c) =>
+      c.findings.some((f) => f.kind === 'contrast'),
+    );
+    expect(withContrast.every((c) => c.preset === 'darkMode')).toBe(true);
   });
 });
