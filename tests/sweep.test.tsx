@@ -3,6 +3,7 @@ import { useContext } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StateBoundary, StateFlipProvider, useUIState } from '../src';
 import { StoreContext } from '../src/react/context';
+import { useUIOverride } from '../src/react/useUIOverride';
 import { HOST_TAG } from '../src/overlay/Overlay';
 import type { StateFlipStore } from '../src/core/store';
 import { DEFAULT_MODIFIERS } from '../src/core/types';
@@ -198,6 +199,35 @@ function Unmarked() {
   return <p>nothing marked</p>;
 }
 
+/**
+ * Clips only in its REAL content (no override active); every forced fallback renders
+ * clean. This is the regression fixture: before the Real row existed, the sweep only
+ * ever forced a state, so it could never land on the branch that clips here.
+ */
+function RealClipper() {
+  const override = useUIOverride('RealClipper', undefined, undefined);
+  return (
+    <div data-stateflip-id="RealClipper">
+      {override === null ? (
+        <span ref={stub} style={{ overflowX: 'hidden' }}>
+          real content that clips
+        </span>
+      ) : (
+        <span>fallback, never clips</span>
+      )}
+    </div>
+  );
+}
+
+function RealClipperFixture() {
+  return (
+    <StateFlipProvider persist={false} overlay={false}>
+      <Grab />
+      <RealClipper />
+    </StateFlipProvider>
+  );
+}
+
 describe('runSweep', () => {
   it('flags the cell whose combination clips, and leaves the others clean', async () => {
     render(<Fixture />);
@@ -213,8 +243,8 @@ describe('runSweep', () => {
   it('runs every state x preset combination the component offers', async () => {
     render(<Fixture />);
     const report = await runSweep(store!, { settle: 1, componentIds: ['Boundary'] });
-    // StateBoundary offers only `empty`, so: 1 state x 5 presets.
-    expect(report.cells).toHaveLength(SWEEP_PRESETS.length);
+    // StateBoundary offers `success` (always) and `empty`, so: 2 states x 5 presets.
+    expect(report.cells).toHaveLength(2 * SWEEP_PRESETS.length);
     expect(new Set(report.cells.map((c) => c.preset)).size).toBe(SWEEP_PRESETS.length);
   });
 
@@ -240,8 +270,9 @@ describe('runSweep', () => {
       componentIds: ['Boundary'],
       onProgress: () => seen.push(store!.getPersistedState().modifiers.rtl),
     });
-    // Exactly one cell (the RTL preset) may have rtl on.
-    expect(seen.filter(Boolean)).toHaveLength(1);
+    // Boundary offers `success` and `empty`, so exactly one cell per state (the
+    // RTL preset) may have rtl on.
+    expect(seen.filter(Boolean)).toHaveLength(2);
   });
 
   it('reports a cancelled run with partial cells and a restored store', async () => {
@@ -487,6 +518,102 @@ describe('sweepMarkdown', () => {
     const md = sweepMarkdown(sample);
     expect(md).toContain('| --- | --- | :-: | :-: |');
   });
+
+  it('renders the Real row with the Real label', () => {
+    const realReport: SweepReport = {
+      ranAt: 1,
+      presets: ['rtl'],
+      cells: [{ componentId: 'UserList', state: 'success', preset: 'rtl', findings: [] }],
+      unmeasured: [],
+    };
+    const md = sweepMarkdown(realReport);
+    expect(md).toContain('| UserList | Real | · |');
+  });
+});
+
+describe('the Real row', () => {
+  it('is produced for each component, and comes first among that component’s cells', async () => {
+    render(<Fixture />);
+    const report = await runSweep(store!, { settle: 1 });
+
+    const byComponent = new Map<string, typeof report.cells>();
+    for (const cell of report.cells) {
+      const group = byComponent.get(cell.componentId) ?? [];
+      group.push(cell);
+      byComponent.set(cell.componentId, group);
+    }
+
+    expect(byComponent.size).toBeGreaterThan(0);
+    for (const [, cells] of byComponent) {
+      expect(cells[0]!.state).toBe('success');
+    }
+  });
+
+  it('is the only row that catches a clip hidden by every forced fallback', async () => {
+    render(<RealClipperFixture />);
+    // Layout only: darkMode also runs the axe contrast rule, which is covered
+    // separately and is irrelevant to this clip-detection regression.
+    const report = await runSweep(store!, {
+      settle: 1,
+      componentIds: ['RealClipper'],
+      presets: ['rtl', 'fontScale', 'viewport', 'longText'],
+    });
+
+    const real = report.cells.filter((c) => c.state === 'success');
+    const forced = report.cells.filter((c) => c.state !== 'success');
+    expect(real.length).toBeGreaterThan(0);
+    expect(forced.length).toBeGreaterThan(0);
+    expect(real.every((c) => c.findings.some((f) => f.kind === 'overflow'))).toBe(true);
+    expect(forced.every((c) => c.findings.length === 0)).toBe(true);
+  });
+});
+
+describe('Real cell application and sharing', () => {
+  it('cellShareUrl for a Real cell round-trips to empty overrides and the preset’s modifiers', () => {
+    const viewport = SWEEP_PRESETS.find((preset) => preset.id === 'viewport')!;
+    const realCell = {
+      componentId: 'UserList',
+      state: 'success' as const,
+      preset: viewport.id,
+      findings: [],
+    };
+    const url = cellShareUrl(realCell, 'https://app.test/people');
+    // Confirm `isEmptyState` does not strip the param: every preset sets a modifier,
+    // so the share link must still carry `uistate`.
+    expect(url).toContain('uistate=');
+    const decoded = readUrlState(url);
+    expect(decoded?.overrides).toEqual({});
+    expect(decoded?.modifiers).toEqual(presetModifiers(viewport));
+  });
+
+  it('applies a Real cell by hydrating empty overrides plus the preset’s full modifier set', async () => {
+    resetReports();
+    render(
+      <StateFlipProvider persist={false} defaultOpen>
+        <Grab />
+        <StateBoundary id="Boundary" empty={<p>empty</p>}>
+          <p>content</p>
+        </StateBoundary>
+      </StateFlipProvider>,
+    );
+
+    act(() => {
+      store!.setOverride('Boundary', 'empty');
+    });
+
+    fireEvent.click(shadow().getByRole('button', { name: /run sweep/i }));
+    await waitFor(() => expect(getReports().sweep).not.toBeNull());
+
+    const viewport = SWEEP_PRESETS.find((preset) => preset.id === 'viewport')!;
+    const cellButton = shadow().getByRole('button', {
+      name: new RegExp(`^Boundary, success, ${viewport.label}:`, 'i'),
+    });
+    fireEvent.click(cellButton);
+
+    const after = store!.getPersistedState();
+    expect(after.overrides).toEqual({});
+    expect(after.modifiers).toEqual(presetModifiers(viewport));
+  });
 });
 
 describe('matrix overlay section', () => {
@@ -532,8 +659,9 @@ describe('matrix overlay section', () => {
     // A stale, already-aborted controller reused across runs would make this second
     // sweep cancel immediately too, instead of completing.
     fireEvent.click(await shadow().findByRole('button', { name: /run sweep/i }));
+    // Boundary offers `success` (always) and `empty`, so a complete run is 2 states x presets.
     await waitFor(() =>
-      expect(getReports().sweep!.cells.length).toBe(SWEEP_PRESETS.length),
+      expect(getReports().sweep!.cells.length).toBe(2 * SWEEP_PRESETS.length),
     );
     expect(getReports().sweep!.cancelled).toBeFalsy();
   });

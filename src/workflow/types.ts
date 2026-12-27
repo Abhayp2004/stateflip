@@ -1,4 +1,4 @@
-import type { ForcedState, PersistedState } from '../core/types';
+import type { ForcedState, PersistedState, UIStateName } from '../core/types';
 
 export type A11yKind = 'contrast' | 'label' | 'focus-order' | 'keyboard-trap' | 'other';
 export type A11yImpact = 'minor' | 'moderate' | 'serious' | 'critical';
@@ -67,7 +67,8 @@ export interface SweepFinding {
 
 export interface SweepCell {
   componentId: string;
-  state: ForcedState;
+  /** `success` means the override was cleared, so the cell shows real content. */
+  state: UIStateName;
   preset: PresetId;
   findings: SweepFinding[];
 }

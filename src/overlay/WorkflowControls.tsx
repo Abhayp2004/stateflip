@@ -1,7 +1,12 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { isEmptyState } from '../core/persistence';
 import type { StateFlipStore } from '../core/store';
-import { FORCED_STATES, type ForcedState, type PersistedState } from '../core/types';
+import {
+  FORCED_STATES,
+  type ForcedState,
+  type PersistedState,
+  type UIStateName,
+} from '../core/types';
 import { runA11yCheck } from '../workflow/a11y';
 import { buildCoverage, coverageMarkdown } from '../workflow/coverage';
 import { probeReactions } from '../workflow/reactions';
@@ -24,7 +29,8 @@ import type { A11yKind, PresetId, Reaction, Scenario, SweepCell, SweepReport } f
 import { copyText } from './clipboard';
 import { findSelectorBox, type Box } from './highlight';
 
-const STATE_LABELS: Record<ForcedState, string> = {
+const STATE_LABELS: Record<UIStateName, string> = {
+  success: 'Real',
   loading: 'Loading',
   empty: 'Empty',
   error: 'Error',
@@ -169,7 +175,7 @@ export function WorkflowControls({
     const preset = SWEEP_PRESETS.find((item) => item.id === cell.preset);
     if (!preset) return;
     store.hydrate({
-      overrides: { [cell.componentId]: cell.state },
+      overrides: cell.state === 'success' ? {} : { [cell.componentId]: cell.state },
       modifiers: presetModifiers(preset),
     });
     setStatus(`Applied ${cell.componentId} · ${cell.state} · ${preset.label}`);
