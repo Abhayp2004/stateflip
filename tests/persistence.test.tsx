@@ -6,9 +6,12 @@ import {
   buildShareUrl,
   decodeState,
   encodeState,
+  isLocalOrigin,
   loadFromStorage,
   loadInitialState,
+  readUrlState,
   saveToStorage,
+  shareTarget,
   STORAGE_KEY,
   URL_PARAM,
 } from '../src/core/persistence';
@@ -107,5 +110,68 @@ describe('persistence', () => {
     act(() => store!.resetAll());
     expect(window.location.search).not.toContain(URL_PARAM);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+});
+
+describe('isLocalOrigin', () => {
+  it('accepts local dev hosts', () => {
+    for (const host of [
+      'localhost',
+      'LOCALHOST',
+      '127.0.0.1',
+      '0.0.0.0',
+      '::1',
+      '[::1]',
+      'my-machine.local',
+      'foo.localhost',
+    ]) {
+      expect(isLocalOrigin(host)).toBe(true);
+    }
+  });
+
+  it('rejects real hosts and private LAN addresses', () => {
+    for (const host of [
+      'app.example.com',
+      'stateflip.dev',
+      '192.168.1.5',
+      '10.0.0.1',
+      '172.16.0.1',
+      '172.31.255.255',
+    ]) {
+      expect(isLocalOrigin(host)).toBe(false);
+    }
+  });
+});
+
+describe('shareTarget', () => {
+  it('returns a portable path, preserving query and hash, for a localhost href', () => {
+    const target = shareTarget('http://localhost:3000/team?tab=2#top', sample);
+    expect(target.relative).toBe(true);
+    expect(target.value.startsWith('/')).toBe(true);
+    expect(target.value).not.toMatch(/^https?:/);
+    const url = new URL(target.value, 'http://localhost:3000');
+    expect(url.pathname).toBe('/team');
+    expect(url.searchParams.get('tab')).toBe('2');
+    expect(url.hash).toBe('#top');
+  });
+
+  it('returns the absolute URL for a non-local origin', () => {
+    const target = shareTarget('https://app.example.com/people', sample);
+    expect(target.relative).toBe(false);
+    expect(target.value).toMatch(/^https:\/\/app\.example\.com\/people/);
+    expect(target.value).toBe(buildShareUrl('https://app.example.com/people', sample));
+  });
+
+  it('round-trips: a relative target resolved against any origin recovers the same state', () => {
+    const target = shareTarget('http://localhost:3000/team?tab=2#top', sample);
+    const resolved = new URL(target.value, 'http://some-other-host:5173').href;
+    expect(readUrlState(resolved)).toEqual(sample);
+  });
+
+  it('falls back to the absolute form instead of throwing on a malformed href', () => {
+    expect(() => shareTarget('not a url', sample)).not.toThrow();
+    const target = shareTarget('not a url', sample);
+    expect(target.relative).toBe(false);
+    expect(target.value).toBe('not a url');
   });
 });

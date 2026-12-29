@@ -442,6 +442,16 @@ describe('sweepMarkdown', () => {
     expect(md).toContain('Not measured (add `data-stateflip-id`): No marker');
   });
 
+  it('uses a markdown link for a remote href and inline code for a localhost href', () => {
+    const remote = sweepMarkdown(sample, 'https://app.test/people');
+    expect(remote).toContain('[Reproduce](https://app.test/people?uistate=');
+    expect(remote).not.toContain('Reproduce: `');
+
+    const local = sweepMarkdown(sample, 'http://localhost:3000/people');
+    expect(local).toContain('Reproduce: `/people?uistate=');
+    expect(local).not.toContain('[Reproduce](');
+  });
+
   it('says so plainly when nothing failed', () => {
     const clean: SweepReport = { ...sample, cells: [sample.cells[0]!], unmeasured: [] };
     expect(sweepMarkdown(clean)).toContain('No problems found in any combination.');

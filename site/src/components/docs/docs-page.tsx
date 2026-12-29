@@ -299,6 +299,13 @@ export function DocsPage() {
           enabled, the link takes priority over saved settings.
         </p>
         <p>
+          On <code>localhost</code>, this copies a path instead of a full URL, since your
+          dev server's port is yours alone and an absolute <code>localhost</code> link
+          would be dead for a teammate on a different port. Paste it after their own dev
+          URL. Anywhere else, including a LAN address a teammate can actually open, you
+          get the absolute URL as usual.
+        </p>
+        <p>
           The playground uses a readable version. Each <code>Name:state</code> pair
           targets a component, and <code>*</code> sets the page default. The other
           parameters set direction, text length, font scale and network speed.

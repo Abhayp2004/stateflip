@@ -328,6 +328,53 @@ export function buildShareUrl(href: string, state: PersistedState): string {
   return url.toString();
 }
 
+/**
+ * Local dev hosts: localhost, loopback addresses and `.local`/`.localhost` names.
+ * Deliberately NOT local: private LAN addresses (192.168.*, 10.*, 172.16-31.*). A
+ * teammate on the same network can genuinely open those, so an absolute URL is
+ * more useful there than a bare path.
+ */
+export function isLocalOrigin(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host.endsWith('.local') ||
+    host.endsWith('.localhost')
+  );
+}
+
+export interface ShareTarget {
+  value: string;
+  relative: boolean;
+}
+
+/**
+ * A share link presented for copying. On a local dev host, a path (no origin)
+ * is portable across any port or host a teammate might run the same app on;
+ * elsewhere the absolute URL is more useful, so it is returned as-is.
+ */
+export function shareTarget(href: string, state: PersistedState): ShareTarget {
+  try {
+    const absolute = buildShareUrl(href, state);
+    try {
+      const url = new URL(absolute);
+      if (isLocalOrigin(url.hostname)) {
+        return { value: `${url.pathname}${url.search}${url.hash}`, relative: true };
+      }
+    } catch {
+      // Could not re-parse the absolute URL; fall through and return it as-is.
+    }
+    return { value: absolute, relative: false };
+  } catch {
+    // Malformed href: buildShareUrl itself cannot run. Never throw from a devtool.
+    return { value: href, relative: false };
+  }
+}
+
 /** Keeps an existing `?uistate=` param in sync so a stale link does not re-force old states on reload. */
 export function syncUrlParam(state: PersistedState) {
   if (typeof window === 'undefined') return;

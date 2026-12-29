@@ -164,8 +164,13 @@ describe('overlay', () => {
     await act(async () =>
       fireEvent.click(ui.getByRole('button', { name: 'Copy share link' })),
     );
+    // jsdom's default href is http://localhost:3000/, a local origin, so the
+    // copied value is a portable path rather than an absolute URL.
     expect(writeText.mock.calls[0]![0]).toContain('uistate=');
-    expect(ui.getByRole('status').textContent).toBe('Link copied');
+    expect(writeText.mock.calls[0]![0]).not.toMatch(/^https?:/);
+    expect(ui.getByRole('status').textContent).toBe(
+      'Path copied — paste after your own dev URL',
+    );
 
     writeText.mockRejectedValue(new Error('blocked'));
     await act(async () =>

@@ -19,7 +19,7 @@ import {
 } from '../workflow/scenarios';
 import { snippetFor, type SnippetTarget } from '../workflow/snippets';
 import {
-  cellShareUrl,
+  cellShareTarget,
   presetModifiers,
   runSweep,
   sweepMarkdown,
@@ -88,10 +88,10 @@ export function WorkflowControls({
   const nothingForced = isEmptyState(current);
   const suggested = suggestScenarioName(current);
 
-  const copy = async (label: string, text: string) => {
+  const copy = async (label: string, text: string, statusOverride?: string) => {
     const ok = await copyText(text);
     setManual(ok ? null : { label, text });
-    setStatus(ok ? `${label} copied` : 'Copy the text below');
+    setStatus(ok ? (statusOverride ?? `${label} copied`) : 'Copy the text below');
   };
 
   const exportScenario = (target: SnippetTarget, scenario: Scenario) =>
@@ -553,7 +553,7 @@ function Matrix({
 }: {
   report: SweepReport;
   onApply: (cell: SweepCell) => void;
-  onCopy: (label: string, text: string) => void;
+  onCopy: (label: string, text: string, statusOverride?: string) => void;
 }) {
   const presets = SWEEP_PRESETS.filter((preset) => report.presets.includes(preset.id));
   const byComponent = new Map<string, SweepCell[]>();
@@ -637,7 +637,13 @@ function Matrix({
           disabled={report.cells.every((cell) => cell.findings.length === 0)}
           onClick={() => {
             const first = report.cells.find((cell) => cell.findings.length > 0);
-            if (first) onCopy('Share link', cellShareUrl(first, window.location.href));
+            if (!first) return;
+            const target = cellShareTarget(first, window.location.href);
+            onCopy(
+              'Share link',
+              target.value,
+              target.relative ? 'Path copied — paste after your own dev URL' : 'Link copied',
+            );
           }}
         >
           Copy first failure link

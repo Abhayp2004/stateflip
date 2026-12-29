@@ -11,7 +11,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { buildShareUrl, getStorage, PANEL_STORAGE_KEY } from '../core/persistence';
+import { getStorage, PANEL_STORAGE_KEY, shareTarget } from '../core/persistence';
 import { countActive, type StateFlipStore } from '../core/store';
 import {
   FORCED_STATES,
@@ -251,14 +251,14 @@ function Panel({
   };
 
   const copyShareLink = async () => {
-    const url = buildShareUrl(window.location.href, store.getPersistedState());
+    const target = shareTarget(window.location.href, store.getPersistedState());
     let copied: boolean;
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(target.value);
       copied = true;
     } catch {
       const area = document.createElement('textarea');
-      area.value = url;
+      area.value = target.value;
       root.appendChild(area);
       area.select();
       try {
@@ -268,8 +268,14 @@ function Panel({
       }
       area.remove();
     }
-    setFallbackUrl(copied ? null : url);
-    setStatus(copied ? 'Link copied' : 'Copy the link below');
+    setFallbackUrl(copied ? null : target.value);
+    setStatus(
+      copied
+        ? target.relative
+          ? 'Path copied — paste after your own dev URL'
+          : 'Link copied'
+        : 'Copy the link below',
+    );
   };
 
   const mountedIds = useMemo(

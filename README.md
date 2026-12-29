@@ -223,6 +223,8 @@ New provider props: `routeKey` (clear reports when it changes) and `overlay={fal
 
 **Copy share link** puts the current overrides and modifiers into a compact `?uistate=` URL param. Anyone opening that link (with StateFlip enabled) sees exactly the same state. The URL param wins over `localStorage`. The panel's badge stays visible while anything is forced, so nobody forgets.
 
+On `localhost` (or another local dev host), the button copies a path instead of a full URL — `/people?uistate=…` rather than `http://localhost:3000/people?uistate=…` — because that port is yours alone; a teammate running the same app would just get a dead link. Paste it after their own dev URL. Away from local hosts (including LAN addresses, which a teammate on the same network can genuinely open) it copies the absolute URL as before, and the status text tells you which form you got.
+
 ## Production
 
 StateFlip is built to vanish from production.
