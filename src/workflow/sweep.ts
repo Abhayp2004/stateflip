@@ -6,7 +6,7 @@ import {
   type PersistedState,
   type UIStateName,
 } from '../core/types';
-import { buildShareUrl } from '../core/persistence';
+import { buildShareUrl, shareTarget, type ShareTarget } from '../core/persistence';
 import { clippedElements } from '../modifiers/layout';
 import { runAxeRules, selectorOf } from './a11y';
 import type { PresetId, SweepCell, SweepFinding, SweepReport } from './types';
@@ -176,14 +176,22 @@ export async function runSweep(
   return report;
 }
 
-/** A share link that reproduces one cell's exact combination. */
-export function cellShareUrl(cell: SweepCell, href: string): string {
+function cellState(cell: SweepCell): PersistedState {
   const preset = SWEEP_PRESETS.find((item) => item.id === cell.preset);
-  const state: PersistedState = {
+  return {
     overrides: cell.state === 'success' ? {} : { [cell.componentId]: cell.state },
     modifiers: preset ? presetModifiers(preset) : { ...DEFAULT_MODIFIERS },
   };
-  return buildShareUrl(href, state);
+}
+
+/** A share link that reproduces one cell's exact combination. */
+export function cellShareUrl(cell: SweepCell, href: string): string {
+  return buildShareUrl(href, cellState(cell));
+}
+
+/** Like {@link cellShareUrl}, but a portable path when `href` is a local dev host. */
+export function cellShareTarget(cell: SweepCell, href: string): ShareTarget {
+  return shareTarget(href, cellState(cell));
 }
 
 /** Markdown version of the matrix, for pull requests and issues. */
@@ -226,7 +234,15 @@ export function sweepMarkdown(report: SweepReport, href = ''): string {
       const label = presets.find((p) => p.id === cell.preset)?.label ?? cell.preset;
       const stateLabel = MARKDOWN_STATE_LABELS[cell.state] ?? cell.state;
       lines.push(`### ${cell.componentId} · ${stateLabel} · ${label}`, '');
-      if (href) lines.push(`[Reproduce](${cellShareUrl(cell, href)})`, '');
+      if (href) {
+        const target = cellShareTarget(cell, href);
+        lines.push(
+          target.relative
+            ? `Reproduce: \`${target.value}\` (paste after your dev URL)`
+            : `[Reproduce](${target.value})`,
+          '',
+        );
+      }
       for (const finding of cell.findings) {
         lines.push(`- ${finding.message} \`${finding.selector}\``);
       }
