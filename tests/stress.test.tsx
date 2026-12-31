@@ -12,6 +12,7 @@ import { createLayoutModifier } from '../src/modifiers/layout';
 import { germanExpand } from '../src/modifiers/longText';
 import { createNetworkModifier, urlMatches } from '../src/modifiers/network';
 import { createLocaleModifier } from '../src/modifiers/locale';
+import { rewriteWidthQuery } from '../src/modifiers/mediaWidth';
 import { createPreferencesModifier } from '../src/modifiers/preferences';
 import { StoreContext } from '../src/react/context';
 
@@ -350,6 +351,103 @@ describe('layout, preferences, locale text, skeletons', () => {
     await flush();
     expect(getSkeletonTimings().map((s) => s.label)).toEqual(['Users']);
     skeletons.cleanup();
+  });
+});
+
+describe('viewport presets drive width media queries', () => {
+  const ON = '(min-width: 0px)';
+  const OFF = '(min-width: 99999px)';
+
+  it('answers width features for the emulated width and keeps the rest', () => {
+    const at390 = (query: string) => rewriteWidthQuery(query, 390);
+    expect(at390('(max-width: 760px)')).toBe(ON);
+    expect(at390('(min-width:48rem)')).toBe(OFF);
+    expect(at390('(width >= 600px)')).toBe(OFF);
+    expect(at390('(320px <= width < 600px)')).toBe(ON);
+    expect(at390('screen and (max-width: 20em), print')).toBe(`screen and ${OFF}, print`);
+    expect(at390('(prefers-color-scheme: dark)')).toBe('(prefers-color-scheme: dark)');
+    expect(at390('(max-width: calc(1px + 1em))')).toBe('(max-width: calc(1px + 1em))');
+  });
+
+  it('switches stylesheet breakpoints, including later sheets, then restores them', async () => {
+    const add = () => {
+      const style = document.createElement('style');
+      style.textContent = '@media (max-width: 760px) { p { color: red } }';
+      document.head.appendChild(style);
+      return style;
+    };
+    const media = (style: HTMLStyleElement) =>
+      (style.sheet!.cssRules[0] as CSSMediaRule).media.mediaText;
+    const first = add();
+    const before = media(first);
+    const layout = createLayoutModifier();
+    layout.apply({ viewport: 'mobile', zoom: 1, highlightOverflow: false });
+    expect(media(first)).toBe(ON);
+    const later = add();
+    await flush();
+    expect(media(later)).toBe(ON);
+    layout.apply({ viewport: 'tablet', zoom: 1, highlightOverflow: false });
+    expect(media(first)).toBe(OFF);
+    layout.apply({ viewport: 'full', zoom: 2, highlightOverflow: false });
+    expect(media(first)).toBe(before);
+    layout.apply({ viewport: 'mobile', zoom: 1, highlightOverflow: false });
+    layout.cleanup();
+    expect(media(first)).toBe(before);
+    expect(media(later)).toBe(before);
+    first.remove();
+    later.remove();
+  });
+
+  it('answers matchMedia width queries for the emulated width', () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({ media, matches: media === ON }));
+    const prefs = createPreferencesModifier();
+    try {
+      prefs.apply({ ...NO_PREFS, width: 390 });
+      const query = window.matchMedia('(max-width: 600px)');
+      const seen = vi.fn();
+      query.addEventListener('change', seen);
+      expect(query.matches).toBe(true);
+      prefs.apply({ ...NO_PREFS, width: 768 });
+      expect(query.matches).toBe(false);
+      expect(seen).toHaveBeenCalledTimes(1);
+    } finally {
+      prefs.cleanup();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('forced colors', () => {
+  it('blackens painted surfaces, leaves transparent layers alone, and cleans up', async () => {
+    const style = document.createElement('style');
+    style.textContent =
+      '.card{background:#fff}.fade{background-image:linear-gradient(#fff,#eee)}';
+    document.head.appendChild(style);
+    document.body.innerHTML =
+      '<div id="card" class="card"><h2>Title</h2></div><div id="layer"></div><div id="fade" class="fade"></div>' +
+      '<div data-stateflip-ignore><i id="own" class="card"></i></div>';
+    const html = document.body.innerHTML;
+    const bg = (id: string) =>
+      getComputedStyle(document.getElementById(id)!).backgroundColor;
+    const clear = bg('layer');
+    const prefs = createPreferencesModifier();
+    prefs.apply({ ...NO_PREFS, forcedColors: true });
+    expect(bg('card')).toBe('rgb(0, 0, 0)');
+    expect(bg('fade')).toBe('rgb(0, 0, 0)');
+    expect(bg('layer')).toBe(clear);
+    expect(bg('own')).toBe('rgb(255, 255, 255)');
+
+    document.getElementById('layer')!.className = 'card';
+    document.body.insertAdjacentHTML('beforeend', '<p id="new" class="card">x</p>');
+    await flush();
+    expect(bg('layer')).toBe('rgb(0, 0, 0)');
+    expect(bg('new')).toBe('rgb(0, 0, 0)');
+
+    document.getElementById('new')!.remove();
+    document.getElementById('layer')!.removeAttribute('class');
+    prefs.cleanup();
+    expect(document.body.innerHTML).toBe(html);
+    style.remove();
   });
 });
 

@@ -1,4 +1,5 @@
 import type { ViewportPreset, ZoomLevel } from '../core/types';
+import { createMediaWidth } from './mediaWidth';
 import type { Modifier } from './types';
 
 export interface LayoutState {
@@ -7,11 +8,16 @@ export interface LayoutState {
   highlightOverflow: boolean;
 }
 
-const WIDTHS: Record<Exclude<ViewportPreset, 'full'>, string> = {
-  mobile: '390px',
-  tablet: '768px',
-  desktop: '1280px',
+const WIDTHS: Record<Exclude<ViewportPreset, 'full'>, number> = {
+  mobile: 390,
+  tablet: 768,
+  desktop: 1280,
 };
+
+/** Emulated width in pixels, or undefined for the real one. */
+export function viewportWidth(viewport: ViewportPreset): number | undefined {
+  return viewport === 'full' ? undefined : WIDTHS[viewport];
+}
 
 const STYLE_ID = 'stateflip-layout';
 
@@ -25,7 +31,7 @@ function ensureStyle() {
     Object.entries(WIDTHS)
       .map(
         ([name, width]) =>
-          `html[data-stateflip-viewport="${name}"] body{max-width:${width};margin-inline:auto;min-height:100vh;box-shadow:0 0 0 1px rgba(0,0,0,.2)}`,
+          `html[data-stateflip-viewport="${name}"] body{max-width:${width}px;margin-inline:auto;min-height:100vh;box-shadow:0 0 0 1px rgba(0,0,0,.2)}`,
       )
       .join('') +
     // Zoom page content only; the overlay host and outlines keep their real size.
@@ -80,6 +86,30 @@ export function clippedElements(
   return found;
 }
 
+/**
+ * Elements whose own text runs past their box without being clipped, so it lands on
+ * top of whatever is next to them. Elements that only pass on a child's overflow are
+ * left out: the child is the one to report.
+ */
+export function spillingElements(limit: number, root: ParentNode): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  for (const el of root.querySelectorAll('*')) {
+    if (found.length >= limit) break;
+    if (!(el instanceof HTMLElement)) continue;
+    // Inline boxes report a client width of 0.
+    if (el.clientWidth === 0 || el.scrollWidth <= el.clientWidth + 1) continue;
+    const ownText = Array.from(el.childNodes).some(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+    );
+    if (!ownText || el.closest('[data-stateflip-ignore], stateflip-root')) continue;
+    const style = getComputedStyle(el);
+    if (style.visibility === 'hidden') continue;
+    if (style.overflowX && style.overflowX !== 'visible') continue;
+    found.push(el);
+  }
+  return found;
+}
+
 function overflowBoxes(): Box[] {
   const boxes: Box[] = [];
   for (const el of clippedElements()) {
@@ -97,6 +127,7 @@ function overflowBoxes(): Box[] {
 
 /** Viewport width, CSS zoom, and outlines for clipped overflow. */
 export function createLayoutModifier(): Modifier<LayoutState> {
+  const mediaWidth = createMediaWidth();
   let applied = false;
   let timer = 0;
   let interval = 0;
@@ -148,6 +179,9 @@ export function createLayoutModifier(): Modifier<LayoutState> {
       }
       if (state.viewport === 'full') delete html.dataset.stateflipViewport;
       else html.dataset.stateflipViewport = state.viewport;
+      const width = viewportWidth(state.viewport);
+      if (width === undefined) mediaWidth.stop();
+      else mediaWidth.start(width);
       if (state.zoom === 1) {
         delete html.dataset.stateflipZoom;
         html.style.removeProperty('--stateflip-zoom');
@@ -177,6 +211,7 @@ export function createLayoutModifier(): Modifier<LayoutState> {
       window.clearTimeout(timer);
       window.clearInterval(interval);
       clearOutlines();
+      mediaWidth.stop();
       document.getElementById(STYLE_ID)?.remove();
       applied = false;
     },

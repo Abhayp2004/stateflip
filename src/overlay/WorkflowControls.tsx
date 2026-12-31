@@ -8,7 +8,7 @@ import {
   type UIStateName,
 } from '../core/types';
 import { runA11yCheck } from '../workflow/a11y';
-import { buildCoverage, coverageMarkdown } from '../workflow/coverage';
+import { buildCoverage, coverageMarkdown, coversRequired } from '../workflow/coverage';
 import { probeReactions } from '../workflow/reactions';
 import { getReports, setReport, subscribeReports } from '../workflow/reports';
 import {
@@ -436,9 +436,10 @@ export function WorkflowControls({
                 ))}
               </tbody>
             </table>
-            {coverage.gaps.length === 0 ? (
+            {coversRequired(coverage) && (
               <p className="hint">Every measured component handles empty and error.</p>
-            ) : (
+            )}
+            {coverage.gaps.length > 0 && (
               <ul className="issues">
                 {coverage.gaps.map((gap) => (
                   <li key={gap.id}>
@@ -447,6 +448,12 @@ export function WorkflowControls({
                 ))}
               </ul>
             )}
+            {coverage.incomplete.map((item) => (
+              <p className="hint" key={item.id}>
+                {item.label} was not measured for {item.missing.join(' and ')}. Keep its{' '}
+                <code>data-stateflip-id</code> element in every state.
+              </p>
+            ))}
             {coverage.unmeasured.length > 0 && (
               <p className="hint">
                 Not measured, no <code>data-stateflip-id</code>:{' '}
@@ -594,18 +601,19 @@ function Matrix({
                     );
                     if (!cell) return <td key={preset.id}>–</td>;
                     const count = cell.findings.length;
+                    const result = cell.unmeasured
+                      ? 'not measured'
+                      : count === 0
+                        ? 'no problems'
+                        : `${count} ${count === 1 ? 'problem' : 'problems'}`;
                     return (
                       <td key={preset.id} data-problems={count > 0}>
                         <button
                           type="button"
-                          aria-label={`${id}, ${state}, ${preset.label}: ${
-                            count === 0
-                              ? 'no problems'
-                              : `${count} ${count === 1 ? 'problem' : 'problems'}`
-                          }. Apply to the page.`}
+                          aria-label={`${id}, ${state}, ${preset.label}: ${result}. Apply to the page.`}
                           onClick={() => onApply(cell)}
                         >
-                          {count === 0 ? '·' : `⚠${count}`}
+                          {cell.unmeasured ? '?' : count === 0 ? '·' : `⚠${count}`}
                         </button>
                       </td>
                     );
@@ -616,6 +624,12 @@ function Matrix({
           );
         })}
       </table>
+      {report.cells.some((cell) => cell.unmeasured) && (
+        <p className="hint">
+          ? means not measured: no <code>data-stateflip-id</code> element was on screen in
+          that state.
+        </p>
+      )}
       {report.unmeasured.length > 0 && (
         <p className="hint">
           Not measured, no <code>data-stateflip-id</code>: {report.unmeasured.join(', ')}

@@ -9,6 +9,14 @@ type Stat = (typeof mockData.stats)[number];
  * so turning on "Long text" makes them spill into the next card.
  */
 export function StatsHeader() {
+  return (
+    <div data-stateflip-id="Stats">
+      <StatsContent />
+    </div>
+  );
+}
+
+function StatsContent() {
   const { loading, error, data, reload } = useUIState(
     'Stats',
     useFetch<Stat[]>('/api/stats'),
@@ -19,7 +27,7 @@ export function StatsHeader() {
 
   if (loading) {
     return (
-      <div className="stats" aria-busy="true" data-stateflip-id="Stats">
+      <div className="stats" aria-busy="true">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="stat">
             <div className="skeleton" style={{ width: '70%' }} />
@@ -47,7 +55,7 @@ export function StatsHeader() {
   return (
     <div className="stats">
       {data.map((stat, i) => (
-        <div key={stat.label ?? i} className="stat">
+        <div key={i} className="stat">
           <div className="stat-label">{stat.label}</div>
           <div className="stat-value">{stat.value}</div>
         </div>

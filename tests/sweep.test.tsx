@@ -170,7 +170,14 @@ function Clipper() {
   const empty = Array.isArray(data) && data.length === 0;
   return (
     <div data-stateflip-id="Clipper">
-      {empty ? <span ref={stub} style={{ overflowX: 'hidden' }}>x</span> : <span>ok</span>}
+      {/* Keys keep the stubbed metrics off the element React would otherwise reuse. */}
+      {empty ? (
+        <span key="clips" ref={stub} style={{ overflowX: 'hidden' }}>
+          x
+        </span>
+      ) : (
+        <span key="ok">ok</span>
+      )}
     </div>
   );
 }
@@ -209,11 +216,11 @@ function RealClipper() {
   return (
     <div data-stateflip-id="RealClipper">
       {override === null ? (
-        <span ref={stub} style={{ overflowX: 'hidden' }}>
+        <span key="real" ref={stub} style={{ overflowX: 'hidden' }}>
           real content that clips
         </span>
       ) : (
-        <span>fallback, never clips</span>
+        <span key="fallback">fallback, never clips</span>
       )}
     </div>
   );
@@ -740,5 +747,80 @@ describe('matrix overlay section', () => {
     expect(within(table).queryByRole('button', { name: /bogus/i })).toBeNull();
     // One button per real-preset cell per row; nothing extra for the bogus column.
     expect(within(table).getAllByRole('button')).toHaveLength(2);
+  });
+});
+
+/** Marks only its loading branch, like a skeleton that owns the marker. */
+function LoadingOnlyMarker() {
+  const { loading } = useUIState('Partly', { loading: false, data: [1] });
+  return loading ? <div data-stateflip-id="Partly">…</div> : <p>unmarked content</p>;
+}
+
+describe('cells without a marker', () => {
+  it('are reported as not measured even when another state has the marker', async () => {
+    render(
+      <StateFlipProvider persist={false} overlay={false}>
+        <Grab />
+        <LoadingOnlyMarker />
+      </StateFlipProvider>,
+    );
+    const report = await runSweep(store!, { settle: 5, presets: ['rtl'] });
+    const cell = (state: string) => report.cells.find((c) => c.state === state);
+    expect(cell('success')?.unmeasured).toBe(true);
+    expect(cell('empty')?.unmeasured).toBe(true);
+    expect(cell('loading')?.unmeasured).toBeUndefined();
+
+    const markdown = sweepMarkdown(report);
+    expect(markdown).toContain('| Partly | Real | ? |');
+    expect(markdown).toContain('| Partly | loading | · |');
+    expect(markdown).toContain('No problems found in any measured combination.');
+  });
+
+  it('show as not measured in the panel, never as clean', () => {
+    render(
+      <StateFlipProvider persist={false} defaultOpen>
+        <p>app</p>
+      </StateFlipProvider>,
+    );
+    act(() =>
+      setReport('sweep', {
+        ranAt: 0,
+        presets: ['rtl'],
+        cells: [
+          {
+            componentId: 'Partly',
+            state: 'empty',
+            preset: 'rtl',
+            findings: [],
+            unmeasured: true,
+          },
+        ],
+        unmeasured: [],
+      }),
+    );
+    expect(shadow().getByRole('button', { name: /Partly, empty, RTL: not measured/ }).textContent).toBe('?');
+    act(() => resetReports());
+  });
+});
+
+describe('spilling text', () => {
+  const spill = (style: string, html = 'a label that never wraps') => {
+    document.body.innerHTML = `<div data-stateflip-id="Spill"><div id="label" style="${style}">${html}</div></div>`;
+    const el = document.getElementById('label')!;
+    Object.defineProperty(el, 'scrollWidth', { value: 200, configurable: true });
+    Object.defineProperty(el, 'clientWidth', { value: 100, configurable: true });
+    return clippedIn('Spill');
+  };
+
+  it('is a finding when text runs past its own box', () => {
+    const findings = spill('white-space: nowrap');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.selector).toContain('label');
+    expect(findings[0]!.message).toMatch(/spills/);
+  });
+
+  it('is not reported for scroll containers or elements without their own text', () => {
+    expect(spill('overflow-x: auto')).toEqual([]);
+    expect(spill('', '<span>child</span>')).toEqual([]);
   });
 });

@@ -13,6 +13,7 @@ export function buildCoverage(
   const rows: CoverageRow[] = [];
   const gaps: CoverageGap[] = [];
   const unmeasured: string[] = [];
+  const incomplete: CoverageGap[] = [];
 
   for (const entry of components) {
     const reactions = map[entry.id] ?? {};
@@ -23,12 +24,24 @@ export function buildCoverage(
       unmeasured.push(entry.label);
       continue;
     }
+    const unknown = offered.filter((state) => (reactions[state] ?? 'unknown') === 'unknown');
+    if (unknown.length > 0) {
+      incomplete.push({ id: entry.id, label: entry.label, missing: unknown });
+    }
     const missing = REQUIRED.filter(
       (state) => offered.includes(state) && reactions[state] === 'ignores',
     );
     if (missing.length > 0) gaps.push({ id: entry.id, label: entry.label, missing });
   }
-  return { ranAt: now, rows, gaps, unmeasured };
+  return { ranAt: now, rows, gaps, unmeasured, incomplete };
+}
+
+/** False when a required state is ignored, or was never measured. */
+export function coversRequired(report: CoverageReport): boolean {
+  return (
+    report.gaps.length === 0 &&
+    !report.incomplete.some((item) => item.missing.some((s) => REQUIRED.includes(s)))
+  );
 }
 
 const MARK = { reacts: '✓', ignores: '✗', unknown: '?' } as const;
@@ -48,13 +61,19 @@ export function coverageMarkdown(report: CoverageReport): string {
     lines.push(`| ${row.label} | ${cells.join(' | ')} |`);
   }
   lines.push('', '✓ reacts · ✗ ignores · ? not measured · – not offered', '');
-  if (report.gaps.length === 0) {
+  if (coversRequired(report)) {
     lines.push('Every measured component handles empty and error.');
-  } else {
+  } else if (report.gaps.length > 0) {
     lines.push('## Gaps', '');
     for (const gap of report.gaps) {
       lines.push(`- **${gap.label}** ignores ${gap.missing.join(' and ')}`);
     }
+  }
+  for (const item of report.incomplete) {
+    lines.push(
+      '',
+      `**${item.label}** was not measured for ${item.missing.join(' and ')}: its \`data-stateflip-id\` element is missing in those states.`,
+    );
   }
   if (report.unmeasured.length > 0) {
     lines.push(

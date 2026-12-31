@@ -145,7 +145,7 @@ These controls are in the same overlay and are included in share links. Null and
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **URL rules**          | Match a pattern (`*` wildcard, or a substring such as `/api/users`). Per match: delay, HTTP 500, timeout, empty body, or malformed JSON. Applies to `fetch` and XHR. A matching rule wins over the global Network mode. |
 | **Data stress**        | Rewrites `data` from `useUIState`: 0 items, 1 item, 1,000 items, null fields, emoji, or very long words. A per-component Loading / Empty / Error / Partial state wins over this.                                        |
-| **Layout**             | Viewport presets (mobile 390, tablet 768, desktop 1280), zoom from 100% to 200%, and red outlines on clipped overflow.                                                                                                  |
+| **Layout**             | Viewport presets (mobile 390, tablet 768, desktop 1280) that also drive `@media` width rules, zoom from 100% to 200%, and red outlines on clipped overflow.                                                                                                  |
 | **Preferences**        | Dark mode (`color-scheme` plus `prefers-color-scheme` for JS), high contrast, reduced motion (animations forced off), and forced colors.                                                                                |
 | **Locale**             | Default locale for `Intl.DateTimeFormat` and `Intl.NumberFormat` when the caller does not pass one: `en-US`, `de-DE`, `ja-JP`, `ar-EG`.                                                                                 |
 | **German-length text** | Expands visible text about 30% (`Save` becomes `Saveen`). While it is on, it replaces Long text.                                                                                                                        |
@@ -169,7 +169,7 @@ The keyboard checks move focus briefly while they run, and reaction probing flip
 
 One sweep forces every registered component into each state it offers, under five
 condition presets — RTL, 150% font, mobile (390 px), long text and dark mode — and
-reports what broke per combination. Layout clipping is checked on every cell; dark
+reports what broke per combination. Clipped and spilling text is checked on every cell; dark
 mode cells also run axe's `color-contrast` rule.
 
 Choose a cell to apply that combination to the live page, or copy the matrix as
@@ -177,7 +177,8 @@ Markdown with a reproduce link per failure. High contrast is deliberately not a
 preset: it is implemented as a CSS `filter`, which axe cannot see through.
 
 Measurement needs a `data-stateflip-id` element, which `StateBoundary` adds. A
-component without one is reported as not measured rather than counted as clean.
+component without one is reported as not measured rather than counted as clean. If the
+element is missing only in some states, those cells show `?`, so keep it in every state.
 
 ### Plugins
 

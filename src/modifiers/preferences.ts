@@ -1,3 +1,5 @@
+import { createForcedColors, forcedColorsCss } from './forcedColors';
+import { rewriteWidthQuery } from './mediaWidth';
 import type { Modifier } from './types';
 
 export interface PreferenceState {
@@ -5,6 +7,8 @@ export interface PreferenceState {
   highContrast: boolean;
   reducedMotion: boolean;
   forcedColors: boolean;
+  /** Emulated viewport width that `matchMedia` should answer for. */
+  width?: number | undefined;
 }
 
 const STYLE_ID = 'stateflip-preferences';
@@ -20,17 +24,6 @@ html[data-stateflip-motion="reduce"] *::after{
   scroll-behavior:auto !important;
 }
 html[data-stateflip-contrast="more"]{filter:contrast(1.35)}
-html[data-stateflip-forced-colors="active"] body{
-  background:#000 !important;
-  color:#fff !important;
-}
-html[data-stateflip-forced-colors="active"] body button,
-html[data-stateflip-forced-colors="active"] body input,
-html[data-stateflip-forced-colors="active"] body a{
-  background:#000 !important;
-  color:#ff0 !important;
-  border-color:#fff !important;
-}
 `;
 
 interface FakeQuery {
@@ -44,6 +37,7 @@ const MAX_TRACKED = 200;
 
 const PREFERENCE_QUERY =
   /prefers-color-scheme|prefers-contrast|prefers-reduced-motion|forced-colors/;
+const WIDTH_QUERY = /width/;
 
 /** The forced answer for a query, or null to use the real browser value. */
 function forcedMatch(query: string, state: PreferenceState): boolean | null {
@@ -68,12 +62,23 @@ export function createPreferencesModifier(): Modifier<PreferenceState> {
     forcedColors: false,
   };
   const fakes: FakeQuery[] = [];
+  const forcedColors = createForcedColors();
   let style: HTMLStyleElement | null = null;
+
+  const answer = (query: string): boolean => {
+    const forced = forcedMatch(query, state);
+    if (forced !== null) return forced;
+    const { width } = state;
+    return original!(
+      width === undefined
+        ? query
+        : rewriteWidthQuery(query, Math.min(width, window.innerWidth)),
+    ).matches;
+  };
 
   const refresh = () => {
     for (const fake of fakes) {
-      const next = forcedMatch(fake.query, state);
-      const matches = next === null ? original!(fake.query).matches : next;
+      const matches = answer(fake.query);
       if (matches === fake.matches) continue;
       fake.matches = matches;
       const event = { matches, media: fake.query } as MediaQueryListEvent;
@@ -92,6 +97,8 @@ export function createPreferencesModifier(): Modifier<PreferenceState> {
     else delete html.dataset.stateflipMotion;
     if (state.forcedColors) html.dataset.stateflipForcedColors = 'active';
     else delete html.dataset.stateflipForcedColors;
+    if (state.forcedColors) forcedColors.start();
+    else forcedColors.stop();
   };
 
   return {
@@ -118,15 +125,18 @@ export function createPreferencesModifier(): Modifier<PreferenceState> {
         style = document.createElement('style');
         style.id = STYLE_ID;
         style.setAttribute('data-stateflip-ignore', '');
-        style.textContent = CSS;
+        style.textContent = CSS + forcedColorsCss();
         document.head.appendChild(style);
         patchedMatchMedia = (query: string) => {
-          if (!PREFERENCE_QUERY.test(query.toLowerCase())) return original!(query);
+          const text = query.toLowerCase();
+          const emulated =
+            PREFERENCE_QUERY.test(text) ||
+            (state.width !== undefined && WIDTH_QUERY.test(text));
+          if (!emulated) return original!(query);
           const listeners = new Set<(event: MediaQueryListEvent) => void>();
-          const current = () => forcedMatch(query, state) ?? original!(query).matches;
           const fake: FakeQuery = {
             query,
-            matches: current(),
+            matches: answer(query),
             listeners,
             mql: null as unknown as MediaQueryList,
           };
@@ -158,12 +168,14 @@ export function createPreferencesModifier(): Modifier<PreferenceState> {
           return mql;
         };
         window.matchMedia = patchedMatchMedia;
+        window.addEventListener('resize', refresh);
       }
       applyAttrs();
       refresh();
     },
     cleanup() {
       if (!original) return;
+      window.removeEventListener('resize', refresh);
       state = {
         darkMode: false,
         highContrast: false,

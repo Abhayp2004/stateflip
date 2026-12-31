@@ -2,7 +2,7 @@ import type { StateFlipStore } from '../core/store';
 import { DEFAULT_MODIFIERS, type Modifiers, type NetworkOptions } from '../core/types';
 import { createCpuModifier, createSkeletonModifier } from './device';
 import { createFontScaleModifier } from './fontScale';
-import { createLayoutModifier } from './layout';
+import { createLayoutModifier, viewportWidth } from './layout';
 import { createLocaleModifier } from './locale';
 import { germanExpand, pseudoLocalize, createTextModifier } from './longText';
 import { createNetworkModifier } from './network';
@@ -26,7 +26,9 @@ function prefsActive(modifiers: Modifiers): boolean {
     modifiers.darkMode ||
     modifiers.highContrast ||
     modifiers.reducedMotion ||
-    modifiers.forcedColors
+    modifiers.forcedColors ||
+    // matchMedia has to agree with the emulated viewport.
+    modifiers.viewport !== 'full'
   );
 }
 
@@ -96,7 +98,8 @@ export function startModifiers(
       next.darkMode !== prev.darkMode ||
       next.highContrast !== prev.highContrast ||
       next.reducedMotion !== prev.reducedMotion ||
-      next.forcedColors !== prev.forcedColors
+      next.forcedColors !== prev.forcedColors ||
+      next.viewport !== prev.viewport
     ) {
       if (!prefsActive(next)) prefs.cleanup();
       else
@@ -105,6 +108,7 @@ export function startModifiers(
           highContrast: next.highContrast,
           reducedMotion: next.reducedMotion,
           forcedColors: next.forcedColors,
+          width: viewportWidth(next.viewport),
         });
     }
 

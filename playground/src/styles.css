@@ -373,6 +373,8 @@ html[data-stateflip-scheme='dark'] {
   --muted: #a3aab7;
   --border: #343843;
   --skeleton: #2a2e38;
+  --danger: #f97066;
+  --danger-bg: #3a1a18;
   color-scheme: dark;
 }
 
