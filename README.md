@@ -15,9 +15,9 @@ No stories, in your real app, one shortcut.
 Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> inside your running app and a small overlay lists every component on screen. Pick **Loading**, **Empty**, **Error** or **Partial** for any of them, or flip the whole page to **right-to-left**, **long text**, **bigger fonts**, or a **slow / failing network**. It runs on your real routes with your real data, and the overlay disappears completely from production builds.
 
 <p align="center">
-  <img src="docs/images/panel.png" alt="The StateFlip panel, with three components, state buttons for UserList, and global controls for right to left, long text, font scale and fetch" width="360" />
+  <img src="docs/images/panel.png" alt="The StateFlip overlay listing four components with state buttons. User list is forced to Empty, and global controls start below." width="360" />
   <br />
-  <sub>The panel in the <a href="https://stateflip.xyz/playground">live playground</a>. The overlay in your app has the same core controls, plus the ones listed under <a href="#features">Features</a>.</sub>
+  <sub>The overlay with <b>User list</b> forced to Empty. Scroll it for everything under <a href="#features">Features</a>.</sub>
 </p>
 
 ## Contents
