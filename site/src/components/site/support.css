@@ -5,91 +5,67 @@
   position: relative;
   z-index: 1;
   grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding-top: clamp(24px, 3vw, 40px);
   border-top: 1px solid var(--line);
 }
 
 .support-lead {
-  display: flex;
-  align-items: center;
-  gap: 7px;
   font-size: 15px;
   font-weight: 560;
   letter-spacing: -0.012em;
   color: var(--fg);
 }
-.support-lead svg {
-  color: var(--accent, #e8431f);
-}
 
 .support-note {
-  margin-top: 6px;
-  max-width: 46ch;
+  margin-top: 5px;
+  max-width: 44ch;
   color: var(--fg-muted);
   font-size: 14px;
   line-height: 1.6;
   text-wrap: pretty;
 }
 
-.support-tiers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 16px;
-}
-
-.support-tier {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-areas:
-    "amount label"
-    "amount blurb";
+.support-button {
+  display: inline-flex;
   align-items: center;
-  column-gap: 10px;
-  min-width: 168px;
-  padding: 10px 14px;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 10px 16px;
   border: 1px solid var(--line);
   background: var(--bg-elevated, transparent);
   color: var(--fg);
+  font-size: 14px;
+  font-weight: 540;
   text-decoration: none;
+  white-space: nowrap;
   transition:
     border-color 0.16s ease,
     transform 0.16s ease;
 }
-.support-tier:hover,
-.support-tier:focus-visible {
+.support-button svg {
+  color: var(--accent, #e8431f);
+}
+.support-button:hover,
+.support-button:focus-visible {
   border-color: var(--accent, #e8431f);
   transform: translateY(-1px);
 }
-.support-tier:focus-visible {
+.support-button:focus-visible {
   outline: 2px solid var(--accent, #e8431f);
   outline-offset: 2px;
 }
 
-.support-amount {
-  grid-area: amount;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-.support-label {
-  grid-area: label;
-  font-size: 13px;
-  font-weight: 540;
-}
-.support-blurb {
-  grid-area: blurb;
-  font-size: 12px;
-  color: var(--fg-muted);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .support-tier {
+  .support-button {
     transition: none;
   }
-  .support-tier:hover,
-  .support-tier:focus-visible {
+  .support-button:hover,
+  .support-button:focus-visible {
     transform: none;
   }
 }
