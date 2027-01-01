@@ -2,6 +2,7 @@ import { ArrowUp, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { Landscape } from "./landscape";
 import { Wordmark } from "./mark";
+import { Support } from "./support";
 import "./footer.css";
 
 const repository = "https://github.com/Abhayp2004/stateflip";
@@ -47,6 +48,7 @@ export function Footer() {
             </div>
           ))}
         </nav>
+        <Support />
         <div className="footer-credits">
           <span>Built by <a href="https://x.com/abhxy03" target="_blank" rel="noopener noreferrer">Abhay Parekh</a></span>
           <a href={repository + "/blob/HEAD/LICENSE"} target="_blank" rel="noopener noreferrer">MIT license</a>
