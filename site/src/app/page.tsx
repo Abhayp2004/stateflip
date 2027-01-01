@@ -10,6 +10,12 @@ import { StateMap } from "@/components/landing/state-map";
 import { FAQ } from "@/components/landing/faq";
 export default function HomePage() {
   return <StateFlipProvider persist="url">
+    {/* The dark hero art is the largest paint and CSS alone reveals it late.
+        Media queries match the breakpoint in hero.css. */}
+    <link rel="preload" as="image" type="image/webp" fetchPriority="high"
+      href="/backgrounds/night-traces.webp" media="(min-width: 900.02px)" />
+    <link rel="preload" as="image" type="image/webp" fetchPriority="high"
+      href="/backgrounds/night-traces-small.webp" media="(max-width: 900px)" />
     <StructuredData />
     <main id="content" className="landing">
       <Hero />

@@ -16,14 +16,14 @@ export function visibleUsers(status: UIState) {
   return [];
 }
 
-export function UserList({ title = "UserList" }: { title?: string }) {
+export function UserList({ title = "UserList", heading }: { title?: string; heading?: "h2" | "h3" }) {
   const { status, error } = useUIState("UserList", { data: USERS });
   const { globals, setForced, setGlobals, pageForced } = useStateFlip();
   const rows = visibleUsers(status);
   const meta = status === "loading" ? "…" : status === "error" ? "—" : String(rows.length);
 
   return (
-    <DemoShell title={title} meta={meta} className="user-list">
+    <DemoShell title={title} meta={meta} className="user-list" heading={heading}>
       <FlipSurface state={status}>
         {status === "loading" && <SkeletonRows rows={4} />}
         {status === "empty" && (

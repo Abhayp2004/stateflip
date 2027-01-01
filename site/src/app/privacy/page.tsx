@@ -1,8 +1,29 @@
-export const metadata = {
+import type { Metadata } from "next";
+import { OG_IMAGE } from "@/lib/og-image";
+
+const TITLE = "StateFlip privacy policy";
+const DESCRIPTION =
+  "How stateflip.xyz handles site delivery, browser storage for demo settings, and advertising cookies.";
+
+export const metadata: Metadata = {
   title: "Privacy policy",
-  description:
-    "How stateflip.xyz handles site delivery, browser storage for demo settings, and advertising cookies.",
+  description: DESCRIPTION,
   alternates: { canonical: "/privacy" },
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    url: "https://stateflip.xyz/privacy",
+    siteName: "StateFlip",
+    type: "website",
+    images: [OG_IMAGE],
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [OG_IMAGE.url],
+  },
 };
 
 export default function PrivacyPage() {

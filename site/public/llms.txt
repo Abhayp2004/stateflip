@@ -1,0 +1,13 @@
+# StateFlip
+
+> StateFlip is a free, MIT-licensed React devtool. Press Ctrl+Shift+U (Cmd+Shift+U on a Mac) in a running React app to force loading, empty, error, success or partial states on any connected component, then share the result as a URL. A build plugin or the `stateflip/noop` alias removes the overlay from production bundles.
+
+## Pages
+
+- [Docs](https://stateflip.xyz/docs): Install, provider setup, useUIState, StateBoundary, testing workflows, edge-case matrix, share links and production builds
+- [Playground](https://stateflip.xyz/playground): Live demo with component states, right-to-left, long text, font scale and network conditions
+
+## Source
+
+- [GitHub](https://github.com/Abhayp2004/stateflip): Source code, README and issues
+- [npm](https://www.npmjs.com/package/stateflip): Package and releases

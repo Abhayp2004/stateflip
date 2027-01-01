@@ -116,11 +116,13 @@ export function DemoShell({
   meta,
   children,
   className,
+  heading: Heading = "h3",
 }: {
   title: string;
   meta?: string;
   children: ReactNode;
   className?: string;
+  heading?: "h2" | "h3";
 }) {
   return (
     <section
@@ -132,9 +134,9 @@ export function DemoShell({
 
       <header className="mb-3 flex items-baseline justify-between gap-3">
 
-        <h3 className="text-[13px] font-medium tracking-tight">
+        <Heading className="text-[13px] font-medium tracking-tight">
           {title}
-        </h3>
+        </Heading>
 
         {meta ? (
           <span className="font-mono text-[10px] text-muted-foreground tabular-nums">

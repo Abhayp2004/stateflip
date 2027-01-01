@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Activity, Check, ChevronDown, CircleAlert, CircleCheck, CircleDashed, Contrast,
   Inbox, Layers2, LayoutGrid, Link2, PanelRightOpen, RotateCcw, SlidersHorizontal,
@@ -154,7 +154,7 @@ function Inspector() {
   );
 }
 
-function Workspace() {
+function Workspace({ children }: { children: ReactNode }) {
   const { selectedId } = useStateFlip();
   const active = (id: string) => selectedId === id || selectedId === "*" ? "lab-selected" : "";
 
@@ -189,15 +189,16 @@ function Workspace() {
           </DemoStage>
         </section>
       </div>
+      {children}
       <OverlayPanel placement="floating" launcherAfterId="playground-actions" />
     </main>
   );
 }
 
-export function PlaygroundApp() {
+export function PlaygroundApp({ children }: { children: ReactNode }) {
   return (
     <StateFlipProvider persist="url">
-      <Workspace />
+      <Workspace>{children}</Workspace>
     </StateFlipProvider>
   );
 }

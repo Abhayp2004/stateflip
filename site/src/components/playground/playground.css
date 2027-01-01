@@ -187,3 +187,9 @@
 @media (max-width: 360px) {
   .lab-inspector .lab-states button { flex-direction: column; gap: 3px; min-height: 52px; }
 }
+.lab-guide { margin-top: 64px; padding-top: 32px; border-top: 1px solid var(--line); }
+.lab-guide h2 { font-size: 24px; letter-spacing: -.035em; }
+.lab-guide > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 32px; margin-top: 24px; }
+.lab-guide h3 { font-size: 15px; }
+.lab-guide p { margin-top: 8px; color: var(--fg-muted); line-height: 1.7; }
+.lab-guide a { color: var(--fg); text-decoration: underline; text-underline-offset: 4px; }

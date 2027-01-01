@@ -77,7 +77,7 @@ function LivePreview() {
       </div>
       <div className="preview-canvas">
         {inspect ? <Inputs status={status} error={error} /> :
-          <DemoStage className="hero-users"><UserList title="Team members" /></DemoStage>}
+          <DemoStage className="hero-users"><UserList title="Team members" heading="h2" /></DemoStage>}
       </div>
       <div className="preview-controls"
         style={{ "--selected": options.findIndex(option => option.value === status) } as React.CSSProperties}>

@@ -35,12 +35,16 @@ const GRAPH = {
       applicationCategory: "DeveloperApplication",
       applicationSubCategory: "React developer tools",
       operatingSystem: "Any",
-      softwareVersion: "0.4.0",
       author: { "@id": `${SITE}/#author` },
       license: "https://opensource.org/licenses/MIT",
       downloadUrl: "https://www.npmjs.com/package/stateflip",
       installUrl: "https://www.npmjs.com/package/stateflip",
       softwareHelp: `${SITE}/docs`,
+      image: `${SITE}/opengraph-image`,
+      sameAs: [
+        "https://github.com/Abhayp2004/stateflip",
+        "https://www.npmjs.com/package/stateflip",
+      ],
       offers: {
         "@type": "Offer",
         price: "0",

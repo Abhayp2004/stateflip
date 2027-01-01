@@ -24,11 +24,11 @@ const geistMono = localFont({
 
 export const metadata: Metadata = {
   title: {
-    default: "StateFlip — Every UI state. One shortcut.",
+    default: "StateFlip — Test React loading, empty & error states",
     template: "%s · StateFlip",
   },
   description:
-    "Drop-in React overlay. Press Ctrl+Shift+U and force loading, empty, error, success, or partial data on any component. Share the URL. Stripped from production.",
+    "Force loading, empty, error, success or partial states on any React component with one shortcut. Share the exact state as a URL. Stripped from production.",
   authors: [{ name: "Abhay Parekh" }],
   keywords: [
     "React",

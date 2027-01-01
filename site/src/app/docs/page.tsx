@@ -1,13 +1,14 @@
 import { StateFlipProvider } from "@/lib/stateflip/store";
 import type { Metadata } from "next";
 import { DocsPage } from "@/components/docs/docs-page";
+import { OG_IMAGE } from "@/lib/og-image";
 import { OverlayPanel } from "@/components/stateflip/overlay-panel";
 
 const DESCRIPTION =
   "Install StateFlip, wrap the tree, force UI states, share a link, and keep it out of production.";
 
 export const metadata: Metadata = {
-  title: "Docs",
+  title: "Docs: React UI state testing quickstart",
   description: DESCRIPTION,
   alternates: { canonical: "/docs" },
   openGraph: {
@@ -16,6 +17,7 @@ export const metadata: Metadata = {
     url: "https://stateflip.xyz/docs",
     siteName: "StateFlip",
     type: "article",
+    images: [OG_IMAGE],
     locale: "en_US",
   },
   twitter: {
