@@ -255,7 +255,7 @@ export function DocsPage() {
         <dl>
           <div><dt>URL rules</dt><dd>Match an endpoint by substring or wildcard. Simulate delays, HTTP 500, timeouts, empty bodies or malformed JSON.</dd></div>
           <div><dt>Data stress</dt><dd>Try zero, one or 1,000 rows, null fields, emoji and unbroken words. A component override takes priority.</dd></div>
-          <div><dt>Layout</dt><dd>Try 390, 768 or 1,280 pixel widths, zoom up to 200% and outline clipped text.</dd></div>
+          <div><dt>Layout</dt><dd>Try 390, 768 or 1,280 pixel widths, which also drive your <code>@media</code> width rules and <code>matchMedia</code> so breakpoints apply. Zoom up to 200% and outline clipped text. The edge-case matrix also reports text that spills outside its box.</dd></div>
           <div><dt>Preferences</dt><dd>Simulate dark mode, high contrast, reduced motion and forced colors.</dd></div>
           <div><dt>Locale</dt><dd>Preview default number and date formats for English, German, Japanese or Arabic. Explicit locale arguments stay intact.</dd></div>
           <div><dt>Device</dt><dd>Simulate main-thread stalls and time skeletons. The panel flags samples shorter than 100 ms or longer than three seconds.</dd></div>
@@ -300,7 +300,7 @@ export function DocsPage() {
         </p>
         <p>
           On <code>localhost</code>, this copies a path instead of a full URL, since your
-          dev server's port is yours alone and an absolute <code>localhost</code> link
+          dev server&apos;s port is yours alone and an absolute <code>localhost</code> link
           would be dead for a teammate on a different port. Paste it after their own dev
           URL. Anywhere else, including a LAN address a teammate can actually open, you
           get the absolute URL as usual.

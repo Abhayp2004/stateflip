@@ -131,7 +131,7 @@ Rewrites `data` from `useUIState` when no per-component override is active:
 
 | Control                | Effect                                                                                                     |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| **Viewport**           | Full, **mobile (390px)**, **tablet (768px)**, **desktop (1280px)** max-width on body                       |
+| **Viewport**           | Full, **mobile (390px)**, **tablet (768px)**, **desktop (1280px)** max-width on body; `@media` width rules and `matchMedia` answer for that width. Cross-origin stylesheets, `vw` units, `innerWidth` and `matchMedia` objects created before the preset was picked keep the real width |
 | **Zoom**               | **100%** – **200%** in steps; zoom applies to **page content only** (not `stateflip-root` / ignored nodes) |
 | **Highlight overflow** | Red fixed outlines on clipped / ellipsis overflow; refreshes on scroll, resize, and periodically while on  |
 
@@ -142,7 +142,7 @@ Simulates user settings for both **DOM attributes/CSS** and **`matchMedia`** (wi
 - **Dark mode** — `color-scheme`, `data-stateflip-scheme`, dark `prefers-color-scheme` when enabled; off uses real OS preference.
 - **High contrast** — filter + `prefers-contrast: more`.
 - **Reduced motion** — animations/transitions minimized + `prefers-reduced-motion: reduce`.
-- **Forced colors** — high-contrast black/yellow styling + `forced-colors: active`.
+- **Forced colors** — black surfaces, white text and yellow controls + `forced-colors: active`. Transparent layers stay transparent.
 
 _Note:_ CSS `@media (prefers-color-scheme: dark)` in your stylesheet still follows the OS unless your app reads `matchMedia` or uses the injected preference attributes.
 

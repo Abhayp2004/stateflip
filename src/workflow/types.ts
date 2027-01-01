@@ -37,7 +37,7 @@ export interface CoverageRow {
 export interface CoverageGap {
   id: string;
   label: string;
-  /** Required states (empty, error) the component ignores. */
+  /** Required states (empty, error) the component ignores, or offered states not measured. */
   missing: ForcedState[];
 }
 
@@ -47,6 +47,8 @@ export interface CoverageReport {
   gaps: CoverageGap[];
   /** Labels of components with no `data-stateflip-id` element on screen in any state. */
   unmeasured: string[];
+  /** Components measured in some states only; `missing` lists the ones that weren't. */
+  incomplete: CoverageGap[];
 }
 
 export interface Scenario {
@@ -71,6 +73,8 @@ export interface SweepCell {
   state: UIStateName;
   preset: PresetId;
   findings: SweepFinding[];
+  /** No `data-stateflip-id` was on screen for this cell, so empty findings mean nothing. */
+  unmeasured?: boolean;
 }
 
 export interface SweepReport {

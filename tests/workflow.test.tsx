@@ -232,6 +232,26 @@ describe('reactions and coverage', () => {
     expect(markdown).toContain('✗');
   });
 
+  it('names states it could not measure instead of claiming full coverage', () => {
+    const report = buildCoverage(
+      { Stats: { loading: 'reacts', empty: 'unknown', error: 'unknown' } },
+      [
+        {
+          id: 'Stats',
+          label: 'Stats header',
+          states: ['success', 'loading', 'empty', 'error'],
+          mounted: 1,
+        },
+      ],
+    );
+    expect(report.incomplete).toEqual([
+      { id: 'Stats', label: 'Stats header', missing: ['empty', 'error'] },
+    ]);
+    const markdown = coverageMarkdown(report);
+    expect(markdown).not.toContain('Every measured component handles');
+    expect(markdown).toContain('**Stats header** was not measured for empty and error');
+  });
+
   it('clears reports when the route changes', () => {
     const { rerender } = render(
       <StateFlipProvider persist={false} overlay={false} routeKey="/a">

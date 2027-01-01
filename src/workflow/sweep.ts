@@ -7,7 +7,7 @@ import {
   type UIStateName,
 } from '../core/types';
 import { buildShareUrl, shareTarget, type ShareTarget } from '../core/persistence';
-import { clippedElements } from '../modifiers/layout';
+import { clippedElements, spillingElements } from '../modifiers/layout';
 import { runAxeRules, selectorOf } from './a11y';
 import type { PresetId, SweepCell, SweepFinding, SweepReport } from './types';
 
@@ -74,7 +74,7 @@ export function presetModifiers(preset: SweepPreset): Modifiers {
   return { ...DEFAULT_MODIFIERS, ...preset.modifiers };
 }
 
-/** Clipped elements inside the component's marked subtree. */
+/** Clipped or spilling elements inside the component's marked subtree. */
 export function clippedIn(id: string): SweepFinding[] {
   // Scope the scan to the marker: a document-wide scan would spend the whole
   // MAX_CLIPPED guard on scrollable containers elsewhere on the page and report
@@ -82,11 +82,17 @@ export function clippedIn(id: string): SweepFinding[] {
   // descendants, so no post-hoc subtree filter is needed.
   const root = document.querySelector(markerSelector(id));
   if (!root) return [];
-  return clippedElements(MAX_CLIPPED, root).map((el) => ({
+  const finding = (message: string) => (el: HTMLElement) => ({
     kind: 'overflow' as const,
     selector: selectorOf(el),
-    message: 'Content is clipped by an overflow rule.',
-  }));
+    message,
+  });
+  return [
+    ...clippedElements(MAX_CLIPPED, root).map(
+      finding('Content is clipped by an overflow rule.'),
+    ),
+    ...spillingElements(MAX_CLIPPED, root).map(finding('Text spills outside its box.')),
+  ];
 }
 
 /** Contrast violations inside the component's marked subtree. */
@@ -153,10 +159,17 @@ export async function runSweep(
             modifiers: presetModifiers(preset),
           });
           await wait(preset.settle ?? settle);
-          if (document.querySelector(markerSelector(entry.id))) measured = true;
+          const marked = document.querySelector(markerSelector(entry.id)) !== null;
+          if (marked) measured = true;
           const findings = clippedIn(entry.id);
           if (preset.color) findings.push(...(await contrastIn(entry.id)));
-          cells.push({ componentId: entry.id, state, preset: preset.id, findings });
+          cells.push({
+            componentId: entry.id,
+            state,
+            preset: preset.id,
+            findings,
+            ...(marked ? {} : { unmeasured: true }),
+          });
           options.onProgress?.(++done, total);
         }
       }
@@ -217,17 +230,22 @@ export function sweepMarkdown(report: SweepReport, href = ''): string {
     const marks = presets.map((preset) => {
       const cell = group.find((item) => item.preset === preset.id);
       if (!cell) return '–';
+      if (cell.unmeasured) return '?';
       return cell.findings.length === 0 ? '·' : `⚠${cell.findings.length}`;
     });
     const stateLabel = MARKDOWN_STATE_LABELS[state as UIStateName] ?? state;
     lines.push(`| ${id} | ${stateLabel} | ${marks.join(' | ')} |`);
   }
 
-  lines.push('', '⚠n problems · `·` clean · `–` not run', '');
+  lines.push('', '⚠n problems · `·` clean · `–` not run · `?` not measured', '');
 
   const failing = report.cells.filter((cell) => cell.findings.length > 0);
   if (failing.length === 0) {
-    lines.push('No problems found in any combination.');
+    lines.push(
+      report.cells.some((cell) => cell.unmeasured)
+        ? 'No problems found in any measured combination.'
+        : 'No problems found in any combination.',
+    );
   } else {
     lines.push('## Findings', '');
     for (const cell of failing) {
