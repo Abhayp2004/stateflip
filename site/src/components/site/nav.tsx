@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, Github, Menu, X } from "lucide-react";
+
+const GITHUB_REPO = "https://github.com/Abhayp2004/stateflip";
 import { Wordmark } from "./mark";
 import { CommandMenu } from "./command-menu";
 import { ThemeToggle } from "./theme-toggle";
@@ -43,6 +45,15 @@ export function Nav() {
         </Link>
         <nav className="desktop-dock" aria-label="Primary">{links}</nav>
         <div className="nav-actions">
+          <a
+            href={GITHUB_REPO}
+            className="icon-button"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="StateFlip on GitHub (opens in new tab)"
+          >
+            <Github size={17} aria-hidden="true" />
+          </a>
           <CommandMenu />
           <ThemeToggle />
           <button ref={trigger} className="icon-button menu-toggle" type="button"
